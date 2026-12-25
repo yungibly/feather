@@ -10,6 +10,7 @@ import { chromium } from '../index.js'
 test('connecting over CDP releases owned contexts and leaves the host running', { timeout: 20000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'feather-host-'))
   const child = spawn(chromium.executablePath(), [
+    '--use-mock-keychain', '--password-store=basic',
     '--headless', '--no-first-run', '--disable-background-networking', '--remote-debugging-port=0',
     '--remote-debugging-address=127.0.0.1', '--user-data-dir=' + dir, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] })

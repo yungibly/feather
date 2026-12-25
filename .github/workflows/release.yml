@@ -1,0 +1,160 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Check stable version and tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$GITHUB_REF_NAME" = "v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish the checked archive
+    needs: [validate, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Pack Feather and generate the formula
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          mkdir dist
+          npm pack --ignore-scripts --pack-destination dist
+          archive="dist/feather-cdp-$VERSION.tgz"
+          node scripts/formula.mjs "$archive" > feather.rb
+          ruby -c feather.rb
+          (cd dist && sha256sum *.tgz > SHA256SUMS)
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: homebrew-formula
+          path: feather.rb
+          if-no-files-found: error
+          retention-days: 14
+      - name: Release archive and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release download "$GITHUB_REF_NAME" -D existing
+            diff -r dist existing
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft \
+              --title "Feather $GITHUB_REF_NAME" --notes-file RELEASE.md dist/*
+          fi
+          draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft -q .isDraft)
+          if [ "$draft" = true ]; then
+            gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          fi
+
+  homebrew-test:
+    name: Homebrew install on ${{ matrix.os }}
+    needs: publish
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: homebrew-formula
+          path: formula
+      - if: runner.os == 'Linux'
+        run: echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+      - name: Install the release through a temporary tap
+        run: |
+          tap="$(brew --repository)/Library/Taps/yungibly/homebrew-release-test"
+          mkdir -p "$tap/Formula"
+          cp formula/feather.rb "$tap/Formula/feather.rb"
+          git -C "$tap" init
+          brew install yungibly/release-test/feather
+          brew test yungibly/release-test/feather
+          "$(brew --prefix)/bin/feather" --version
+          "$(brew --prefix)/bin/feather" guide
+
+  homebrew:
+    name: Publish the tested formula
+    needs: [validate, homebrew-test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: homebrew-formula
+          path: formula
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: yungibly/homebrew-tap
+          token: ${{ secrets.BREW_TAP_TOKEN }}
+          path: tap
+      - name: Update only Feather
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          mkdir -p tap/Formula
+          cp formula/feather.rb tap/Formula/feather.rb
+          cd tap
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Formula/feather.rb
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "feather v$VERSION"
+          git pull --rebase
+          git push
+
+  verify:
+    name: Verify the public tap with a real capture
+    needs: [validate, homebrew]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_ANALYTICS: '1'
+      VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      - run: echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+      - name: Install from the public tap and take a screenshot
+        run: |
+          brew install yungibly/tap/feather
+          test "$(feather --version)" = "feather $VERSION"
+          npx --yes playwright@1.62.1 install chromium-headless-shell
+          printf '<h1>Ready</h1>' | feather screenshot --shell --fast --html - --wait-for h1 -o ready.png
+          file ready.png | grep 'PNG image data, 1280 x 720'

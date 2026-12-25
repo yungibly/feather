@@ -1,45 +1,69 @@
-import { createInterface } from 'node:readline'
+import { duration } from '../lib/connection.js'
 
-async function action(page, step) {
+const actionNames = new Set(['fill', 'press', 'click', 'waitForURL', 'waitFor',
+  'evaluate', 'snapshot', 'sweep', 'screenshot', 'pdf'])
+const isObject = value => value && typeof value === 'object' && !Array.isArray(value)
+
+// Validate the whole action list before allocating a context or modifying a session.
+function validate(step, i) {
+  const fail = message => { throw new Error(`Action ${i + 1}: ${message}`) }
+  if (!isObject(step)) fail('Expected an action object')
+  const keys = Object.keys(step).filter(key => actionNames.has(key))
+  if (!keys.length) fail('Unknown action: ' + Object.keys(step).join(', '))
+  if (keys.length > 1) fail('Specify only one action per step')
+  const [kind] = keys
+  const value = step[kind]
+  if (kind === 'screenshot' || kind === 'pdf') {
+    if (typeof value?.path !== 'string' || !value.path) fail(kind + ' needs an output path')
+  } else if (kind === 'snapshot' || kind === 'sweep') {
+    if (value !== true && !isObject(value)) fail(kind + ' needs an options object')
+  } else if (typeof value !== 'string') fail(kind + ' needs a string')
+  if (kind === 'fill' && typeof step.value !== 'string') fail('fill needs a string value')
+  if (kind === 'press' && typeof step.key !== 'string') fail('press needs a key')
+  if (step.timeout !== undefined) duration(step.timeout, `Action ${i + 1}: timeout`)
+  return kind
+}
+
+async function action(page, step, kind) {
   const { timeout } = step
-  if ('fill' in step) return page.fill(step.fill, step.value, { timeout })
-  if ('press' in step) return page.press(step.press, step.key, { timeout })
-  if ('click' in step) return page.click(step.click, { timeout })
-  if ('waitForURL' in step) return page.waitForURL(step.waitForURL, { waitUntil: step.waitUntil, timeout })
-  if ('waitFor' in step) return page.waitForSelector(step.waitFor, { state: step.state, timeout })
-  if ('evaluate' in step) return page.evaluate(step.evaluate)
-  if ('snapshot' in step) return page.snapshot(step.snapshot)
-  if ('sweep' in step) return page.sweep(step.sweep)
-  for (const kind of ['screenshot', 'pdf']) {
-    if (kind in step) {
-      const options = step[kind]
-      if (!options?.path) throw new Error(kind + ' needs an output path')
-      const bytes = await page[kind](options)
-      return { path: options.path, bytes: bytes.length }
-    }
+  const value = step[kind]
+  switch (kind) {
+    case 'fill': return page.fill(value, step.value, { timeout })
+    case 'press': return page.press(value, step.key, { timeout })
+    case 'click': return page.click(value, { timeout })
+    case 'waitForURL': return page.waitForURL(value, { waitUntil: step.waitUntil, timeout })
+    case 'waitFor': return page.waitForSelector(value, { state: step.state, timeout })
+    case 'screenshot':
+    case 'pdf': return { path: value.path, bytes: (await page[kind](value)).length }
+    default: return page[kind](value)
   }
-  throw new Error('Unknown action: ' + Object.keys(step).join(', '))
 }
 
 async function processLine(line, id, withPage) {
   try {
     const task = JSON.parse(line)
-    if (!task || typeof task !== 'object' || Array.isArray(task)) throw new Error('Expected a job object')
+    if (!isObject(task)) throw new Error('Expected a job object')
     id = task.id ?? id
     const { url, html, waitUntil, actions } = task
     if (url !== undefined && html !== undefined) throw new Error('Use url or html, not both')
+    if (url !== undefined && typeof url !== 'string') throw new Error('Expected a URL string')
+    if (html !== undefined && typeof html !== 'string') throw new Error('Expected an HTML string')
+    if (task.timeout !== undefined) duration(task.timeout)
     if (!Array.isArray(actions) || !actions.length) throw new Error('Expected a nonempty actions array')
+    const kinds = actions.map(validate)
     const results = await withPage(async page => {
       if (html !== undefined) await page.setContent(html, { waitUntil })
       if (url !== undefined) await page.goto(url, { waitUntil })
       const output = []
       for (const [i, step] of actions.entries()) {
-        try { output.push(await action(page, step)) }
-        catch (error) { throw new Error(`Action ${i + 1}: ${error.message}`) }
+        try {
+          const result = await action(page, step, kinds[i])
+          output.push(typeof result === 'bigint' ? String(result) : result)
+        } catch (error) { throw new Error(`Action ${i + 1}: ${error.message}`) }
       }
       return output
     }, task)
-    return JSON.stringify({ id, ok: true, results }, (_, v) => typeof v === 'bigint' ? String(v) : v)
+    return JSON.stringify({ id, ok: true, results })
   } catch (error) {
     process.exitCode = 1
     return JSON.stringify({ id, ok: false, error: error.message })
@@ -67,19 +91,41 @@ export async function stream(browser, defaults, jobs, session) {
     browser.withPage(run, { ...defaults, ...options }))
 }
 
+// Split each UTF-8 chunk only once. The generator pauses when all workers
+// are busy, keeping large HTML jobs in the input pipe until there's room.
+async function* requests() {
+  let tail = '', id = 0
+  for await (const chunk of process.stdin.setEncoding('utf8')) {
+    const lines = chunk.split(/[\r\n]/)
+    lines[0] = tail + lines[0]
+    tail = lines.pop()
+    for (const line of lines) if (line.trim()) yield { line, id: ++id }
+  }
+  if (tail.trim()) yield { line: tail, id: ++id }
+}
+
 async function consume(jobs, withPage) {
-  const input = createInterface({ input: process.stdin, crlfDelay: Infinity })
-  let n = 0
-  const running = new Set()
-  const run = async line => {
-    const result = await processLine(line, ++n, withPage)
-    await new Promise(resolve => process.stdout.write(result + '\n', resolve))
+  const input = requests()
+  let failure
+  const stop = error => {
+    failure ??= error
+    process.stdin.destroy()
   }
-  for await (const line of input) {
-    if (!line.trim()) continue
-    const task = run(line).finally(() => running.delete(task))
-    running.add(task)
-    if (running.size >= jobs) await Promise.race(running)
+  // A fixed set of workers avoids retaining a Promise.race handler per
+  // completed line on long-running jobs. Each holds at most one reply.
+  const worker = async () => {
+    for await (const { line, id } of input) {
+      if (failure) return
+      const result = await processLine(line, id, withPage)
+      if (failure) return
+      await new Promise(resolve => process.stdout.write(result + '\n', resolve))
+    }
   }
-  await Promise.all(running)
+  process.stdout.on('error', stop)
+  try {
+    await Promise.all(Array.from({ length: jobs }, () => worker().catch(stop)))
+    if (failure) throw failure
+  } finally {
+    process.stdout.off('error', stop)
+  }
 }

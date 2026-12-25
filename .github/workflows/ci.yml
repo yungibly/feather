@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         # Jammy permits Chromium's user-namespace sandbox for downloaded builds.
-        os: [ubuntu-22.04, macos-latest]
+        os: [ubuntu-22.04, macos-15]
         node: ['24']
         include:
           - os: ubuntu-22.04
@@ -58,6 +58,10 @@ jobs:
           cp "$package" "$dir/package.tgz"
           cd "$dir"
           npm install --prefix . --offline --no-audit --no-fund --ignore-scripts ./package.tgz
+          ./node_modules/.bin/feather --version
+          ./node_modules/.bin/feather guide | grep 'feather batch'
+          ./node_modules/.bin/feather batch --shell --fast --prefetch < node_modules/feather-cdp/examples/jobs.jsonl
+          test -s ready.png
           ./node_modules/.bin/feather run node_modules/feather-cdp/examples/forecast.mjs
           node node_modules/feather-cdp/examples/fast.mjs
           test -s forecast.png
@@ -89,3 +93,32 @@ jobs:
             warm.json
           if-no-files-found: error
           retention-days: 14
+
+  formula:
+    name: Test Homebrew against a local archive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+      - name: Test layout, checksum, dependencies and CLI linkage before publishing
+        run: |
+          archive=$(npm pack --ignore-scripts --silent)
+          tap="$(brew --repository)/Library/Taps/yungibly/homebrew-release-test"
+          mkdir -p "$tap/Formula"
+          git -C "$tap" init
+          node scripts/formula.mjs "$archive" > feather.rb
+          ruby -c feather.rb
+          sed "s|^  url .*|  url \"file://$PWD/$archive\"|" feather.rb > "$tap/Formula/feather.rb"
+          brew install yungibly/release-test/feather
+          brew test yungibly/release-test/feather
+          "$(brew --prefix)/bin/feather" --version

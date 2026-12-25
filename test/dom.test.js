@@ -105,6 +105,22 @@ test('fill, type and press dispatch browser input and keyboard events', async t 
   assert.equal(await page.innerText('div'), 'Edited')
 })
 
+test('editing shortcuts move the caret and delete the selected characters', async t => {
+  const page = await render(t, '<input>')
+  const field = page.locator('input')
+  await field.fill('abcd')
+  await field.press('ArrowLeft')
+  await field.press('Delete')
+  assert.equal(await field.inputValue(), 'abc')
+  await field.press('Shift+ArrowLeft')
+  await field.press('Shift+ArrowLeft')
+  await field.press('Backspace')
+  assert.equal(await field.inputValue(), 'a')
+  await field.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a')
+  await field.press('x')
+  assert.equal(await field.inputValue(), 'x')
+})
+
 test('check and uncheck are idempotent and verify the resulting state', async t => {
   const page = await render(t, `
     <input type="checkbox" onchange="window.changed = (window.changed || 0) + 1">
@@ -120,4 +136,42 @@ test('check and uncheck are idempotent and verify the resulting state', async t 
   await page.check('[type=radio]')
   await assert.rejects(page.uncheck('[type=radio]'), /radio button/)
   await assert.rejects(page.check('#blocked'), /did not change/)
+})
+
+test('delayed controls wake on mutation and bounded observers are released', async t => {
+  const page = await render(t, '<button disabled onclick="window.hits++">Go</button>')
+  await page.evaluate(() => {
+    window.hits = 0
+    window.active = 0
+    window.mutations = 0
+    window.MutationObserver = class extends MutationObserver {
+      constructor(fn) {
+        super(() => { window.mutations++; fn() })
+      }
+      observe(...args) {
+        window.active++
+        super.observe(...args)
+        if (!window.mutations) queueMicrotask(() => { document.querySelector('button').disabled = false })
+      }
+      disconnect() {
+        super.disconnect()
+        window.active--
+      }
+    }
+  })
+  await page.click('button')
+  assert.deepEqual(await page.evaluate('[hits, active, mutations]'), [1, 0, 1])
+  assert.equal(await page.isVisible('.missing'), false)
+  await assert.rejects(page.waitForSelector('.missing', { timeout: 80 }), TimeoutError)
+  await page.waitForFunction('active === 0')
+  assert.equal(await page.evaluate('hits'), 1)
+})
+
+test('waits also notice CSS changes without DOM mutations', async t => {
+  const page = await render(t, '<style>div { visibility: hidden }</style><div>Ready</div>')
+  await page.evaluate(() => {
+    setTimeout(() => document.styleSheets[0].deleteRule(0), 70)
+  })
+  await page.waitForSelector('div')
+  assert.equal(await page.isVisible('div'), true)
 })
