@@ -1,0 +1,8 @@
+node_modules/
+*.tgz
+/forecast.png
+/ready.png
+/tomorrow.png
+/capture.png
+/page.pdf
+/forecast/
