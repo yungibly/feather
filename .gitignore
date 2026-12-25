@@ -6,3 +6,6 @@ node_modules/
 /capture.png
 /page.pdf
 /forecast/
+/.ci-cache/
+/dist/
+/screenshots/

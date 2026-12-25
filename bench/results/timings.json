@@ -1,0 +1,166 @@
+{
+  "config": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "arch": "x64",
+    "playwright": "1.62.1",
+    "feather": "0.1.0",
+    "executable": "/usr/bin/chromium",
+    "sandbox": true,
+    "rounds": 3,
+    "jobs": 12
+  },
+  "probes": {
+    "playwright": {
+      "chromium": "156.0.8078.79",
+      "initialMiB": 28.4453125,
+      "importMiB": 76.6796875,
+      "driverMiB": 109.625,
+      "tree": {
+        "processes": 11,
+        "rssSumMiB": 648.09375,
+        "pssMiB": 367.900390625
+      }
+    },
+    "feather": {
+      "chromium": "156.0.8078.79",
+      "initialMiB": 28.44921875,
+      "importMiB": 1.25,
+      "driverMiB": 32.57421875,
+      "tree": {
+        "processes": 11,
+        "rssSumMiB": 568.87109375,
+        "pssMiB": 285.42578125
+      }
+    }
+  },
+  "summary": {
+    "playwright fresh": {
+      "completed": 12,
+      "jobsPerSecond": 0.6627890861335834,
+      "seconds": 18.10530717999999,
+      "driverCpuMsPerJob": 750.6504999999999,
+      "driverPeakMiB": 110.875
+    },
+    "feather fresh": {
+      "completed": 12,
+      "jobsPerSecond": 1.1333313390353614,
+      "seconds": 10.588253925999998,
+      "driverCpuMsPerJob": 141.17466666666664,
+      "driverPeakMiB": 33.32421875
+    },
+    "playwright reused": {
+      "completed": 12,
+      "jobsPerSecond": 1.9078400244564757,
+      "seconds": 6.2898355449999945,
+      "driverCpuMsPerJob": 120.53283333333333,
+      "driverPeakMiB": 130.3359375
+    },
+    "feather reused": {
+      "completed": 12,
+      "jobsPerSecond": 2.537304801549744,
+      "seconds": 4.729427853000001,
+      "driverCpuMsPerJob": 26.675416666666667,
+      "driverPeakMiB": 35.69921875
+    }
+  },
+  "throughputRatios": {
+    "freshVsFresh": 1.7099426691629944,
+    "reusedVsReused": 1.3299358274405615,
+    "reusedVsFresh": 3.8282235701122524
+  },
+  "samples": {
+    "playwright fresh": [
+      {
+        "completed": 12,
+        "jobsPerSecond": 0.681223384586398,
+        "seconds": 17.615367105,
+        "driverCpuMsPerJob": 750.6504999999999,
+        "driverPeakMiB": 110.875
+      },
+      {
+        "completed": 12,
+        "jobsPerSecond": 0.6530932633437722,
+        "seconds": 18.374098576000005,
+        "driverCpuMsPerJob": 747.5773333333333,
+        "driverPeakMiB": 110.75390625
+      },
+      {
+        "completed": 12,
+        "jobsPerSecond": 0.6627890861335834,
+        "seconds": 18.10530717999999,
+        "driverCpuMsPerJob": 758.46025,
+        "driverPeakMiB": 115.62109375
+      }
+    ],
+    "feather fresh": [
+      {
+        "completed": 12,
+        "jobsPerSecond": 1.1333313390353614,
+        "seconds": 10.588253925999998,
+        "driverCpuMsPerJob": 137.37925,
+        "driverPeakMiB": 33.57421875
+      },
+      {
+        "completed": 12,
+        "jobsPerSecond": 1.1384954870599608,
+        "seconds": 10.540226233999995,
+        "driverCpuMsPerJob": 141.17466666666664,
+        "driverPeakMiB": 33.32421875
+      },
+      {
+        "completed": 12,
+        "jobsPerSecond": 1.1127118470410873,
+        "seconds": 10.784463230000009,
+        "driverCpuMsPerJob": 151.20041666666668,
+        "driverPeakMiB": 33.32421875
+      }
+    ],
+    "playwright reused": [
+      {
+        "completed": 12,
+        "jobsPerSecond": 1.9195388545924659,
+        "seconds": 6.251501485,
+        "driverCpuMsPerJob": 121.63133333333333,
+        "driverPeakMiB": 130.3359375
+      },
+      {
+        "completed": 12,
+        "jobsPerSecond": 1.8343190050583285,
+        "seconds": 6.541937343999998,
+        "driverCpuMsPerJob": 120.53283333333333,
+        "driverPeakMiB": 130.2578125
+      },
+      {
+        "completed": 12,
+        "jobsPerSecond": 1.9078400244564757,
+        "seconds": 6.2898355449999945,
+        "driverCpuMsPerJob": 114.23783333333334,
+        "driverPeakMiB": 130.47265625
+      }
+    ],
+    "feather reused": [
+      {
+        "completed": 12,
+        "jobsPerSecond": 2.4946125349849453,
+        "seconds": 4.8103662719999996,
+        "driverCpuMsPerJob": 30.469916666666666,
+        "driverPeakMiB": 35.69921875
+      },
+      {
+        "completed": 12,
+        "jobsPerSecond": 2.809444763498778,
+        "seconds": 4.271306614000001,
+        "driverCpuMsPerJob": 24.299333333333333,
+        "driverPeakMiB": 35.38671875
+      },
+      {
+        "completed": 12,
+        "jobsPerSecond": 2.537304801549744,
+        "seconds": 4.729427853000001,
+        "driverCpuMsPerJob": 26.675416666666667,
+        "driverPeakMiB": 35.69921875
+      }
+    ]
+  }
+}

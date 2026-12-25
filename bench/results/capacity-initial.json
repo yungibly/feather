@@ -1,0 +1,158 @@
+{
+  "config": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "arch": "x64",
+    "playwright": "1.62.1",
+    "feather": "0.1.0",
+    "executable": "/usr/bin/chromium",
+    "sandbox": true,
+    "rounds": 3,
+    "budgetSeconds": 12
+  },
+  "probes": {
+    "playwright": {
+      "chromium": "156.0.8078.79",
+      "initialMiB": 28.44921875,
+      "importMiB": 76.30078125,
+      "driverMiB": 109.5,
+      "tree": {
+        "processes": 11,
+        "rssSumMiB": 652.2109375,
+        "pssMiB": 367.8759765625
+      }
+    },
+    "feather": {
+      "chromium": "156.0.8078.79",
+      "initialMiB": 28.44921875,
+      "importMiB": 1.375,
+      "driverMiB": 32.69921875,
+      "tree": {
+        "processes": 11,
+        "rssSumMiB": 565.921875,
+        "pssMiB": 282.3369140625
+      }
+    }
+  },
+  "summary": {
+    "playwright fresh": {
+      "completed": 7,
+      "jobsPerSecond": 0.5833333333333334,
+      "secondsIncludingCleanup": 12.277195936000004
+    },
+    "feather fresh": {
+      "completed": 12,
+      "jobsPerSecond": 1,
+      "secondsIncludingCleanup": 12.189927107
+    },
+    "playwright reused": {
+      "completed": 22,
+      "jobsPerSecond": 1.8333333333333333,
+      "secondsIncludingCleanup": 12.245418515
+    },
+    "feather reused": {
+      "completed": 28,
+      "jobsPerSecond": 2.3333333333333335,
+      "secondsIncludingCleanup": 12.275279094000005
+    },
+    "feather batch": {
+      "completed": 31,
+      "jobsPerSecond": 2.5833333333333335,
+      "secondsIncludingCleanup": 12.27992156399999
+    }
+  },
+  "throughputRatios": {
+    "freshVsFresh": 1.7142857142857142,
+    "reusedVsReused": 1.272727272727273,
+    "reusedVsFresh": 4,
+    "batchVsFresh": 4.428571428571429,
+    "batchVsReused": 1.4090909090909092
+  },
+  "samples": {
+    "playwright fresh": [
+      {
+        "completed": 7,
+        "jobsPerSecond": 0.5833333333333334,
+        "secondsIncludingCleanup": 12.195495825
+      },
+      {
+        "completed": 7,
+        "jobsPerSecond": 0.5833333333333334,
+        "secondsIncludingCleanup": 12.635945592999997
+      },
+      {
+        "completed": 7,
+        "jobsPerSecond": 0.5833333333333334,
+        "secondsIncludingCleanup": 12.277195936000004
+      }
+    ],
+    "feather fresh": [
+      {
+        "completed": 13,
+        "jobsPerSecond": 1.0833333333333333,
+        "secondsIncludingCleanup": 12.189927107
+      },
+      {
+        "completed": 12,
+        "jobsPerSecond": 1,
+        "secondsIncludingCleanup": 12.623113248999994
+      },
+      {
+        "completed": 12,
+        "jobsPerSecond": 1,
+        "secondsIncludingCleanup": 12.15751064599998
+      }
+    ],
+    "playwright reused": [
+      {
+        "completed": 24,
+        "jobsPerSecond": 2,
+        "secondsIncludingCleanup": 12.245418515
+      },
+      {
+        "completed": 17,
+        "jobsPerSecond": 1.4166666666666667,
+        "secondsIncludingCleanup": 12.232667506000013
+      },
+      {
+        "completed": 22,
+        "jobsPerSecond": 1.8333333333333333,
+        "secondsIncludingCleanup": 12.444714477000016
+      }
+    ],
+    "feather reused": [
+      {
+        "completed": 33,
+        "jobsPerSecond": 2.75,
+        "secondsIncludingCleanup": 12.275279094000005
+      },
+      {
+        "completed": 26,
+        "jobsPerSecond": 2.1666666666666665,
+        "secondsIncludingCleanup": 12.13851207099999
+      },
+      {
+        "completed": 28,
+        "jobsPerSecond": 2.3333333333333335,
+        "secondsIncludingCleanup": 12.363580215999972
+      }
+    ],
+    "feather batch": [
+      {
+        "completed": 36,
+        "jobsPerSecond": 3,
+        "secondsIncludingCleanup": 12.427568994999994
+      },
+      {
+        "completed": 31,
+        "jobsPerSecond": 2.5833333333333335,
+        "secondsIncludingCleanup": 12.21862576000001
+      },
+      {
+        "completed": 30,
+        "jobsPerSecond": 2.5,
+        "secondsIncludingCleanup": 12.27992156399999
+      }
+    ]
+  }
+}

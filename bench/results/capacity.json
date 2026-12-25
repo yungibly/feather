@@ -1,0 +1,158 @@
+{
+  "config": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "arch": "x64",
+    "playwright": "1.62.1",
+    "feather": "0.1.0",
+    "executable": "/usr/bin/chromium",
+    "sandbox": true,
+    "rounds": 3,
+    "budgetSeconds": 12
+  },
+  "probes": {
+    "playwright": {
+      "chromium": "156.0.8078.79",
+      "initialMiB": 28.44921875,
+      "importMiB": 76.2265625,
+      "driverMiB": 109.30078125,
+      "tree": {
+        "processes": 11,
+        "rssSumMiB": 654.26953125,
+        "pssMiB": 370.572265625
+      }
+    },
+    "feather": {
+      "chromium": "156.0.8078.79",
+      "initialMiB": 28.32421875,
+      "importMiB": 1.375,
+      "driverMiB": 32.44921875,
+      "tree": {
+        "processes": 11,
+        "rssSumMiB": 568.09375,
+        "pssMiB": 283.7197265625
+      }
+    }
+  },
+  "summary": {
+    "playwright fresh": {
+      "completed": 7,
+      "jobsPerSecond": 0.5833333333333334,
+      "secondsIncludingCleanup": 12.688936109000002
+    },
+    "feather fresh": {
+      "completed": 13,
+      "jobsPerSecond": 1.0833333333333333,
+      "secondsIncludingCleanup": 12.277607916000001
+    },
+    "playwright reused": {
+      "completed": 26,
+      "jobsPerSecond": 2.1666666666666665,
+      "secondsIncludingCleanup": 12.423622562999983
+    },
+    "feather reused": {
+      "completed": 34,
+      "jobsPerSecond": 2.8333333333333335,
+      "secondsIncludingCleanup": 12.312315493000002
+    },
+    "feather batch": {
+      "completed": 35,
+      "jobsPerSecond": 2.9166666666666665,
+      "secondsIncludingCleanup": 12.30171506499999
+    }
+  },
+  "throughputRatios": {
+    "freshVsFresh": 1.857142857142857,
+    "reusedVsReused": 1.307692307692308,
+    "reusedVsFresh": 4.857142857142857,
+    "batchVsFresh": 4.999999999999999,
+    "batchVsReused": 1.3461538461538463
+  },
+  "samples": {
+    "playwright fresh": [
+      {
+        "completed": 7,
+        "jobsPerSecond": 0.5833333333333334,
+        "secondsIncludingCleanup": 13.003492812000001
+      },
+      {
+        "completed": 7,
+        "jobsPerSecond": 0.5833333333333334,
+        "secondsIncludingCleanup": 12.193716790999998
+      },
+      {
+        "completed": 7,
+        "jobsPerSecond": 0.5833333333333334,
+        "secondsIncludingCleanup": 12.688936109000002
+      }
+    ],
+    "feather fresh": [
+      {
+        "completed": 13,
+        "jobsPerSecond": 1.0833333333333333,
+        "secondsIncludingCleanup": 12.277607916000001
+      },
+      {
+        "completed": 13,
+        "jobsPerSecond": 1.0833333333333333,
+        "secondsIncludingCleanup": 12.056278921999997
+      },
+      {
+        "completed": 13,
+        "jobsPerSecond": 1.0833333333333333,
+        "secondsIncludingCleanup": 12.780324742999976
+      }
+    ],
+    "playwright reused": [
+      {
+        "completed": 25,
+        "jobsPerSecond": 2.0833333333333335,
+        "secondsIncludingCleanup": 12.468487459
+      },
+      {
+        "completed": 26,
+        "jobsPerSecond": 2.1666666666666665,
+        "secondsIncludingCleanup": 12.32305721700001
+      },
+      {
+        "completed": 26,
+        "jobsPerSecond": 2.1666666666666665,
+        "secondsIncludingCleanup": 12.423622562999983
+      }
+    ],
+    "feather reused": [
+      {
+        "completed": 33,
+        "jobsPerSecond": 2.75,
+        "secondsIncludingCleanup": 12.213462582
+      },
+      {
+        "completed": 34,
+        "jobsPerSecond": 2.8333333333333335,
+        "secondsIncludingCleanup": 12.539810521000007
+      },
+      {
+        "completed": 34,
+        "jobsPerSecond": 2.8333333333333335,
+        "secondsIncludingCleanup": 12.312315493000002
+      }
+    ],
+    "feather batch": [
+      {
+        "completed": 35,
+        "jobsPerSecond": 2.9166666666666665,
+        "secondsIncludingCleanup": 12.30171506499999
+      },
+      {
+        "completed": 35,
+        "jobsPerSecond": 2.9166666666666665,
+        "secondsIncludingCleanup": 12.132479982999998
+      },
+      {
+        "completed": 36,
+        "jobsPerSecond": 3,
+        "secondsIncludingCleanup": 12.303673944999987
+      }
+    ]
+  }
+}

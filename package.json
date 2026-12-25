@@ -1,0 +1,23 @@
+{
+  "name": "feather-cdp",
+  "version": "0.3.0",
+  "repository": "github:yungibly/feather",
+  "description": "A dependency-free headless Chromium driver for agent scripts, screenshots and tests",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "bin": { "feather": "./bin/feather.js" },
+  "files": ["index.js", "index.d.ts", "bin", "lib", "examples", "GUIDE.md"],
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 --test-timeout=30000 test/*.test.js examples/forecast.test.mjs",
+    "bench": "node bench/run.js",
+    "bench:warm": "node bench/warm.js --compare"
+  }
+}
