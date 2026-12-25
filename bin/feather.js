@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { text } from 'node:stream/consumers'
 import { chromium } from '../index.js'
-import { stream } from './batch.js'
+import { expandURL, stream } from './batch.js'
 
 const help = `Feather • headless Chromium for agents
 
@@ -19,7 +19,7 @@ const help = `Feather • headless Chromium for agents
   feather guide                      Show practical usage examples
   feather --version                  Print installed version
 
-  --html FILE    Use HTML instead of a URL. Pass - to read from stdin.
+  Use :5173 for http://localhost:5173 or --html FILE (- for stdin).
   --viewport WxH      Default 1280x720      --dpr N        Default 1
   --wait-for CSS      Wait for visibility  --dark         Emulate dark mode
   --wait-until STATE  load (default), domcontentloaded, commit, networkidle
@@ -71,7 +71,9 @@ function print(data) {
 async function execute(browser, cmd, args, rest) {
   const options = pageOptions(args)
   if (cmd === 'batch' || cmd === 'session')
-    return stream(browser, options, Number(args.jobs ?? 1), cmd === 'session')
+    return stream(browser, options, Number(args.jobs ?? 1), cmd === 'session', {
+      waitFor: args['wait-for'], waitUntil: args['wait-until'],
+    })
   if (cmd === 'run') {
     for (const file of rest) {
       const { default: run } = await import(pathToFileURL(file))
@@ -93,7 +95,7 @@ async function execute(browser, cmd, args, rest) {
     if (args.html !== undefined) {
       const html = args.html === '-' ? await text(process.stdin) : await readFile(args.html, 'utf8')
       await page.setContent(html, wait)
-    } else await page.goto(rest.shift().replace(/^:(?=\d)/, 'http://localhost:'), wait)
+    } else await page.goto(expandURL(rest.shift()), wait)
     if (cmd === 'sweep') return print(await page.sweep({
       viewports, colorSchemes, directory: args.out, fullPage: args['full-page'], waitFor: args['wait-for'],
     }))

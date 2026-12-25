@@ -19,7 +19,7 @@ export interface LaunchOptions extends ConnectionOptions {
   /** Use software compositing, unpaced frames, grouped clicks and fast lossless PNG. */
   fast?: boolean
   executablePath?: string
-  args?: string[]
+  args?: readonly string[]
   /** Default true. */
   chromiumSandbox?: boolean
   /** Default true. */
@@ -88,7 +88,7 @@ export class BrowserContext {
   pages(): Page[]
   newPage(): Promise<Page>
   cookies(): Promise<Cookie[]>
-  addCookies(cookies: Cookie[]): Promise<void>
+  addCookies(cookies: readonly Cookie[]): Promise<void>
   clearCookies(): Promise<void>
   close(): Promise<void>
   [Symbol.asyncDispose](): Promise<void>
@@ -112,8 +112,8 @@ export interface ScreenshotOptions {
 
 export interface SweepOptions {
   directory?: string
-  viewports?: Viewport[]
-  colorSchemes?: ('light' | 'dark')[]
+  viewports?: readonly Viewport[]
+  colorSchemes?: readonly ('light' | 'dark')[]
   waitFor?: string
   fullPage?: boolean
 }
@@ -178,6 +178,8 @@ export class Locator {
   private constructor()
   readonly page: Page
   readonly css: string
+  /** Null for an unindexed locator. A negative index counts from the end. */
+  readonly index: number | null
   first(): Locator
   last(): Locator
   nth(index: number): Locator
@@ -224,7 +226,7 @@ export class Page extends EventEmitter<{
   title(): Promise<string>
   content(): Promise<string>
   waitForLoadState(state?: LoadState, options?: TimeoutOptions): Promise<void>
-  waitForURL(expected: string | RegExp | ((url: URL) => boolean), options?: NavigationOptions): Promise<void>
+  waitForURL(expected: string | URL | RegExp | ((url: URL) => boolean), options?: NavigationOptions): Promise<void>
   evaluate<A extends unknown[], T>(fn: (...args: A) => T, ...args: A): Promise<Awaited<T>>
   evaluate<T = unknown>(expression: string): Promise<T>
   addInitScript<A extends unknown[]>(fn: (...args: A) => unknown, ...args: A): Promise<void>

@@ -13,7 +13,7 @@ feather guide
 printf '<h1>Ready</h1>' | feather screenshot --html - -o ready.png
 ```
 
-Homebrew installs Node. Use your existing Chrome or Chromium, or install the optional Headless Shell below. For the JavaScript library or a local CLI, use Node 22.12+ and the [release archive](https://github.com/yungibly/feather/releases).
+Homebrew installs Node. Use your existing Chrome or Chromium. If you have only the Headless Shell from Fastshot or Playwright, add `--shell` to the screenshot command. For the JavaScript library or a local CLI, use Node 22.12+ and the [release archive](https://github.com/yungibly/feather/releases).
 
 ```sh
 npm install https://github.com/yungibly/feather/releases/download/v0.3.0/feather-cdp-0.3.0.tgz
@@ -22,9 +22,9 @@ npx --no-install feather --help
 
 ## High-throughput jobs
 
-For static screenshots and form tests, use `feather batch --shell --fast --prefetch`. On the test host this setup completed a median of **217 verified jobs in 10 seconds** versus **66 for stock Playwright** (3.29×). Both reused the same version of Chrome Headless Shell, launched before timing, with four CPUs of quota and a 16 GiB limit. Each job got a fresh context, filled and submitted a form, checked the result and wrote an 800 × 450 PNG. Across three rounds all 198 paired images matched pixel for pixel.
+For static screenshots and form tests, try `feather batch --shell --fast --prefetch`. In the [warm-browser benchmark](https://github.com/yungibly/feather/tree/main/bench), Feather completed **205 verified jobs in 10 seconds** versus **67 for stock Playwright** (3.06×). These are medians of three trials. Both reused the same Chrome Headless Shell under four CPUs of quota and a 16 GiB limit. Every job created a fresh context, filled and submitted a form, checked the result and wrote an 800 × 450 PNG. All 200 paired images matched pixel for pixel.
 
-The gain depends on the workload and configuration. With matching prefetch and compositor settings for Playwright the ratio was **2.73×**. On full desktop Chromium with no prefetch and fresh contexts it was **1.59×**. Feather used more CPU each second to finish more jobs, averaging about 121 ms of CPU time per completed job versus 187 ms for stock Playwright in the Headless Shell run. See `bench/README.md` in the source archive for measurements and limitations.
+The benchmark uses the JavaScript APIs. When both drivers prepared a spare context and used matching compositor flags, the ratio was **2.62×**. With the same page reused for related jobs, it was **3.23×**. Desktop Chromium, remote loads, large images and animation can give different results.
 
 ```sh
 # From the source directory, with Chrome Headless Shell installed
@@ -53,7 +53,7 @@ node --test examples/forecast.test.mjs
 
 The first command renders a self-contained page, clicks **Tomorrow**, asserts the temperature and saves `forecast.png`. The second prints a compact accessibility tree. The third runs two independent jobs through a single browser. The last runs desktop and phone-width tests with Node's test runner.
 
-Feather checks `FEATHER_CHROMIUM`, then `CHROME_PATH`, then common system locations and the Playwright desktop Chromium cache. Set an absolute path explicitly with `--executable` or `chromium.launch({ executablePath })` for other layouts.
+Feather checks `FEATHER_CHROMIUM`, then `CHROME_PATH`, then common system locations and the Playwright desktop Chromium cache. Set an absolute path explicitly with `--executable` or `chromium.launch({ executablePath })` for other layouts, including Playwright project-local installs with `PLAYWRIGHT_BROWSERS_PATH=0`.
 
 ## Screenshots and scripts
 
@@ -111,7 +111,7 @@ The replies are
 {"id":2,"ok":true,"results":["42","abc"]}
 ```
 
-Each job has an optional `id` (defaults to the nonblank line number), at most one of `url` or `html`, optional `waitUntil`, and a nonempty `actions` array. Batch accepts context options on each job. Session accepts changes to `viewport` and `timeout` that persist for subsequent commands. Set other options at launch.
+Each job has an optional `id` (defaults to the nonblank line number), at most one of `url` or `html`, optional `waitUntil`, and a nonempty `actions` array. Local URLs such as `:5173/app` work in both workers. The CLI options `--wait-until` and `--wait-for` apply to every new URL or HTML input. A job’s `waitUntil` overrides the launch default. Batch accepts context options on each job. Session accepts changes to `viewport` and `timeout` that persist for subsequent commands. Set other options at launch.
 
 | One action | Result |
 | --- | --- |
@@ -152,7 +152,7 @@ The [declarations](index.d.ts) list all methods and options. Both ESM imports an
 - **Lifetime.** `browser.withPage(fn, options)` closes its isolated page and context even when `fn` throws. `browser.newPage(options)` gives you the same isolation with manual `page.close()`. To share storage between pages, create a context with `browser.newContext(options)`, call `context.newPage()` and finish with `context.close()`. Browser, context and page support async disposal.
 - **Emulation.** Options include `viewport` (default 1280 × 720), `deviceScaleFactor`, `isMobile`, `hasTouch`, `locale`, `timezoneId`, `colorScheme`, `userAgent`, `extraHTTPHeaders` and `baseURL`.
 - **Navigation.** `goto`, `reload`, `setContent` and `waitForURL` accept `waitUntil` values `load` (default), `domcontentloaded`, `networkidle` (Chromium's lifecycle event) and `commit`. Prefer an application-specific selector for readiness. `goto` and `reload` return a small HTTP response summary when available, otherwise `null`. HTTP 404 is a response. Network failures reject.
-- **Interactions.** CSS locators requery the top document and require one match unless you select `.first()`, `.last()` or `.nth(i)`. Page shortcuts use the first match. Actions poll for readiness and send native Chromium input. For a click that navigates, explicitly await the new URL, for example `await Promise.all([page.waitForURL(/done$/), page.click('a')])`. URL strings match exactly. Use a regular expression or predicate for patterns.
+- **Interactions.** CSS locators requery the top document and require one match unless you select `.first()`, `.last()` or `.nth(i)`. Page shortcuts use the first match. Actions recheck readiness when the DOM changes and on a timer, then send native Chromium input. For a click that navigates, explicitly await the new URL, for example `await Promise.all([page.waitForURL(/done$/), page.click('a')])`. URL strings match exactly. Use a regular expression or predicate for patterns.
 - **JavaScript.** `evaluate(fn, ...args)` sends the function source and data to the page, awaits promises and returns values by copy. Pass JSON-compatible arguments explicitly. Closures over Node variables and DOM handles do not travel with the function. String expressions execute as supplied. `waitForFunction(fn, arg, { timeout, polling })` returns the first truthy result.
 - **Observability.** Use `page.on('console', msg => console.log(msg.text()))`, `page.on('pageerror', ...)` and `page.on('dialog', ...)`. Unhandled dialogs are dismissed. A registered dialog listener must call `accept()` or `dismiss()`. `snapshot()` formats Chromium's accessibility tree, capped at 4,000 output characters by default.
 - **Timeouts.** Navigation and element waits default to 10,000 ms. Set `timeout` on a context, use `page.setDefaultTimeout(ms)` or override a single wait. A separate `protocolTimeout` on launch defaults to 30,000 ms for CDP calls including evaluation. Zero disables the corresponding timer. A timeout doesn't undo page effects. Close the page to discard work.
@@ -182,4 +182,4 @@ Use an unprivileged account and keep Chromium sandboxing enabled. If a restricte
 
 ## Verification
 
-From the source tree, run `npm test` for the browser and CLI suite. It uses local fixtures and needs no network access beyond loopback. See `bench/README.md` in the source archive for the Playwright comparison and how to reproduce it. Only that comparison needs Playwright.
+From the source tree, run `npm test` for the browser and CLI suite. It uses local fixtures and needs no network access beyond loopback. See [the benchmarks](https://github.com/yungibly/feather/tree/main/bench) for the Playwright comparison and how to reproduce it. Only that comparison needs Playwright.

@@ -51,7 +51,8 @@ test('waits follow an element through its lifecycle and navigation', async t => 
 
 test('waits have deadlines, surface predicate errors and stop when the page closes', async t => {
   const page = await render(t, '<input disabled>')
-  await assert.rejects(page.click('input', { timeout: 250 }), /disabled/)
+  // The reason must be available even if the first observer hasn't woken.
+  await assert.rejects(page.click('input', { timeout: 150, polling: 500 }), /disabled/)
   await assert.rejects(page.waitForFunction(() => { throw new Error('predicate error') }), /predicate error/)
   await assert.rejects(page.waitForFunction(() => new Promise(() => {}), null, {
     timeout: 60, polling: 20,
@@ -167,11 +168,33 @@ test('delayed controls wake on mutation and bounded observers are released', asy
   assert.equal(await page.evaluate('hits'), 1)
 })
 
-test('waits also notice CSS changes without DOM mutations', async t => {
+test('unrelated mutations cannot cause unbounded retries', async t => {
+  const page = await render(t, '<div>Busy</div>')
+  await page.evaluate(() => {
+    window.attempts = 0
+    window.MutationObserver = class extends MutationObserver {
+      observe(...args) {
+        super.observe(...args)
+        document.body.dataset.tick = String(++window.attempts)
+      }
+    }
+  })
+  await assert.rejects(page.waitForSelector('.missing', { timeout: 180 }), /no match/)
+  const attempts = await page.evaluate('attempts')
+  assert.ok(attempts > 0 && attempts < 25, `Observed ${attempts} retries`)
+})
+
+test('waits notice CSS changes without DOM mutations on a frozen page clock', async t => {
   const page = await render(t, '<style>div { visibility: hidden }</style><div>Ready</div>')
   await page.evaluate(() => {
-    setTimeout(() => document.styleSheets[0].deleteRule(0), 70)
+    window.setTimeout = () => 0
+    window.MutationObserver = class extends MutationObserver {
+      observe(...args) {
+        super.observe(...args)
+        document.styleSheets[0].deleteRule(0)
+      }
+    }
   })
-  await page.waitForSelector('div')
+  await page.waitForSelector('div', { timeout: 1000 })
   assert.equal(await page.isVisible('div'), true)
 })

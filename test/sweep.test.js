@@ -71,6 +71,52 @@ test('sweep can leave media and viewport untouched and capture the full document
   await verify(page, shot, [220, 480], [10, 200, 64])
 })
 
+test('sweep recovers a clamped scroll position and captures media listener updates', async t => {
+  const { directory, page } = await fixture(t)
+  await page.evaluate(() => {
+    const band = document.body.appendChild(document.createElement('div'))
+    band.style.cssText = 'position:absolute;left:0;right:0;top:350px;height:80px'
+    const query = matchMedia('(prefers-color-scheme: dark)')
+    const update = () => { band.style.background = query.matches ? 'blue' : 'red' }
+    query.addEventListener('change', update)
+    update()
+    scrollTo(0, 300)
+  })
+  const shots = await page.sweep({
+    directory, viewports: [{ width: 240, height: 460 }, { width: 320, height: 100 }],
+    colorSchemes: ['light', 'dark'],
+  })
+  // At 460px tall the offset is clamped to 20px. The short viewport should
+  // return to y=300, making its last pixel land inside the band at y=399.
+  await verify(page, shots[0], [240, 460], [10, 100, 64])
+  await verify(page, shots[1], [240, 460], [10, 200, 64])
+  await verify(page, shots[2], [320, 100], [255, 0, 0])
+  await verify(page, shots[3], [320, 100], [0, 0, 255])
+  assert.equal(await page.evaluate(() => scrollY), 300)
+})
+
+test('sweep waits for fonts once per variant and after any requested selector', async t => {
+  const { directory, page } = await fixture(t)
+  await page.evaluate(() => {
+    const ready = document.fonts.ready
+    window.checks = []
+    Object.defineProperty(document.fonts, 'ready', {
+      get() {
+        window.checks.push('fonts')
+        return ready
+      },
+    })
+  })
+  const wait = page.waitForSelector.bind(page)
+  page.waitForSelector = async css => {
+    await wait(css)
+    await page.evaluate(() => window.checks.push('selector'))
+  }
+  await page.sweep({ directory })
+  await page.sweep({ directory, colorSchemes: ['light', 'dark'], waitFor: 'input' })
+  assert.deepEqual(await page.evaluate(() => window.checks), ['fonts', 'selector', 'fonts', 'selector', 'fonts'])
+})
+
 test('sweep snapshots its plan and rejects concurrent changes on the same page', async t => {
   const { directory, page } = await fixture(t)
   const size = { width: 300, height: 100 }

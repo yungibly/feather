@@ -14,16 +14,21 @@ import { chromium } from '../index.js'
 
 const { values } = parseArgs({ options: { fastshot: { type: 'string' }, rounds: { type: 'string' } } })
 const rounds = Number(values.rounds ?? 3)
-assert(Number.isInteger(rounds) && rounds > 0, 'Expected positive --rounds')
+assert(Number.isSafeInteger(rounds) && rounds > 0, 'Expected positive --rounds')
 assert(values.fastshot, 'Pass --fastshot /path/to/fastshot')
 const shot = resolve(values.fastshot)
 const feather = resolve(import.meta.dirname, '..')
-const executable = chromium.executablePath({ headlessShell: true })
+// Both CLIs run in a temporary directory. Resolve relative browser paths here.
+const executable = resolve(chromium.executablePath({ headlessShell: true }))
 const { PNG } = createRequire(import.meta.url)('pngjs')
 const read = path => readFileSync(path, 'utf8')
 const version = dir => JSON.parse(read(join(dir, 'package.json'))).version
 const exec = promisify(execFile)
-const limit = file => existsSync('/sys/fs/cgroup/' + file) ? read('/sys/fs/cgroup/' + file).trim() : null
+const group = existsSync('/proc/self/cgroup') && read('/proc/self/cgroup').match(/^0::(.*)$/m)?.[1]
+const limit = file => {
+  const path = group && join('/sys/fs/cgroup', group, file)
+  return path && existsSync(path) ? read(path).trim() : null
+}
 const config = {
   rounds, node: process.version,
   playwrightCore: version(join(shot, 'node_modules/playwright-core')),
@@ -86,7 +91,7 @@ const cases = {
 }
 
 const reference = new Map()
-function verify(dir) {
+function verify(dir, driver) {
   const keys = []
   let bytes = 0
   let differentPixels = 0
@@ -99,11 +104,16 @@ function verify(dir) {
     const center = (Math.floor(height / 3) * width + width / 2) * 4
     assert(!data.subarray(0, 3).equals(data.subarray(center, center + 3)), 'Missing weather card in ' + name)
     const key = `${width}x${height}-${theme}`
+    if (driver === 'feather') assert.equal(name, key + '.png')
+    else assert(name.endsWith('-' + theme + '.png'), 'Unexpected theme label in ' + name)
     keys.push(key)
     const pixels = new Uint32Array(data.buffer, data.byteOffset, data.length / 4)
     const original = reference.get(key)
     if (!original) reference.set(key, pixels)
-    else for (let i = 0; i < pixels.length; i++) if (pixels[i] !== original[i]) differentPixels++
+    else {
+      for (let i = 0; i < pixels.length; i++) if (pixels[i] !== original[i]) differentPixels++
+      assert.equal(differentPixels, 0, `${driver} ${name} has pixels that differ from Fastshot`)
+    }
     bytes += png.length
   }
   assert.deepEqual(keys.sort(), config.sizes.flatMap(s => config.themes.map(t => s + '-' + t)).sort())
@@ -121,7 +131,7 @@ async function trial(name) {
   assert.equal(loads, expectedLoads, 'Unexpected document requests in ' + name)
   const dir = own ? out : join(cwd, '.shot')
   if (!own) assert(existsSync(join(dir, 'sheet.png')))
-  return { ms, loads, ...verify(dir) }
+  return { ms, loads, ...verify(dir, name) }
 }
 
 const samples = []
@@ -160,8 +170,9 @@ try {
   await run([shotBin, '--stop'])
   const log = join(shotEnv.SHOT_DIR, 'daemon.log')
   if (existsSync(log)) {
-    for (let i = 0; i < 100 && !read(log).includes('gone'); ++i) await sleep(50)
-    assert.match(read(log), /gone/, 'Fastshot daemon still shutting down in ' + cwd)
+    const stopped = /\] gone$/m
+    for (let i = 0; i < 100 && !stopped.test(read(log)); ++i) await sleep(50)
+    assert.match(read(log), stopped, 'Fastshot daemon still shutting down in ' + cwd)
   }
   rmSync(cwd, { recursive: true, force: true, maxRetries: 5 })
 }

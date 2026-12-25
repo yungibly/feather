@@ -37,9 +37,9 @@ console.log(`class Feather < Formula
 
   def caveats
     <<~EOS
-      Feather needs an installed Chrome or Chromium browser for local captures.
-      Set FEATHER_CHROMIUM to its executable if discovery fails.
-      For --shell, install Chrome Headless Shell and set FEATHER_CHROMIUM_SHELL.
+      Local captures use installed Chrome or Chromium by default.
+      Add --shell to use Chrome Headless Shell, including Playwright's cached copy.
+      If discovery fails, set FEATHER_CHROMIUM or FEATHER_CHROMIUM_SHELL to the executable.
       Run feather guide for usage examples.
     EOS
   end

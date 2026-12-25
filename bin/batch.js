@@ -1,5 +1,7 @@
 import { duration } from '../lib/connection.js'
 
+export const expandURL = url => url.replace(/^:(?=\d)/, 'http://localhost:')
+
 const actionNames = new Set(['fill', 'press', 'click', 'waitForURL', 'waitFor',
   'evaluate', 'snapshot', 'sweep', 'screenshot', 'pdf'])
 const isObject = value => value && typeof value === 'object' && !Array.isArray(value)
@@ -31,7 +33,7 @@ async function action(page, step, kind) {
     case 'fill': return page.fill(value, step.value, { timeout })
     case 'press': return page.press(value, step.key, { timeout })
     case 'click': return page.click(value, { timeout })
-    case 'waitForURL': return page.waitForURL(value, { waitUntil: step.waitUntil, timeout })
+    case 'waitForURL': return page.waitForURL(expandURL(value), { waitUntil: step.waitUntil, timeout })
     case 'waitFor': return page.waitForSelector(value, { state: step.state, timeout })
     case 'screenshot':
     case 'pdf': return { path: value.path, bytes: (await page[kind](value)).length }
@@ -39,12 +41,12 @@ async function action(page, step, kind) {
   }
 }
 
-async function processLine(line, id, withPage) {
+async function processLine(line, id, withPage, waits) {
   try {
     const task = JSON.parse(line)
     if (!isObject(task)) throw new Error('Expected a job object')
     id = task.id ?? id
-    const { url, html, waitUntil, actions } = task
+    const { url, html, waitUntil = waits.waitUntil, actions } = task
     if (url !== undefined && html !== undefined) throw new Error('Use url or html, not both')
     if (url !== undefined && typeof url !== 'string') throw new Error('Expected a URL string')
     if (html !== undefined && typeof html !== 'string') throw new Error('Expected an HTML string')
@@ -53,7 +55,8 @@ async function processLine(line, id, withPage) {
     const kinds = actions.map(validate)
     const results = await withPage(async page => {
       if (html !== undefined) await page.setContent(html, { waitUntil })
-      if (url !== undefined) await page.goto(url, { waitUntil })
+      if (url !== undefined) await page.goto(expandURL(url), { waitUntil })
+      if ((url !== undefined || html !== undefined) && waits.waitFor) await page.waitForSelector(waits.waitFor)
       const output = []
       for (const [i, step] of actions.entries()) {
         try {
@@ -72,12 +75,12 @@ async function processLine(line, id, withPage) {
 
 // Both streaming modes apply backpressure to input and output. Batch frees each
 // context before reporting success. Session keeps a single page until EOF.
-export async function stream(browser, defaults, jobs, session) {
+export async function stream(browser, defaults, jobs, session, waits = {}) {
   if (!Number.isSafeInteger(jobs) || jobs < 1 || jobs > 32)
     throw new Error('--jobs must be an integer between 1 and 32')
   if (session && jobs !== 1) throw new Error('A session runs one command at a time')
   if (session) {
-    return browser.withPage(page => consume(1, async (run, task) => {
+    return browser.withPage(page => consume(1, waits, async (run, task) => {
       if (task.viewport) {
         const { width, height } = page.viewportSize()
         if (width !== task.viewport.width || height !== task.viewport.height)
@@ -87,7 +90,7 @@ export async function stream(browser, defaults, jobs, session) {
       return run(page)
     }), defaults)
   }
-  return consume(jobs, (run, { id, url, html, actions, waitUntil, ...options }) =>
+  return consume(jobs, waits, (run, { id, url, html, actions, waitUntil, ...options }) =>
     browser.withPage(run, { ...defaults, ...options }))
 }
 
@@ -104,7 +107,7 @@ async function* requests() {
   if (tail.trim()) yield { line: tail, id: ++id }
 }
 
-async function consume(jobs, withPage) {
+async function consume(jobs, waits, withPage) {
   const input = requests()
   let failure
   const stop = error => {
@@ -116,7 +119,7 @@ async function consume(jobs, withPage) {
   const worker = async () => {
     for await (const { line, id } of input) {
       if (failure) return
-      const result = await processLine(line, id, withPage)
+      const result = await processLine(line, id, withPage, waits)
       if (failure) return
       await new Promise(resolve => process.stdout.write(result + '\n', resolve))
     }

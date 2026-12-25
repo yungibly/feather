@@ -141,3 +141,22 @@ test('sweep captures viewport and color scheme combinations from one HTML input'
     assert.equal(file.readUInt32BE(20), height)
   }
 })
+
+test('warm workers expand local URLs and wait for dynamic content before actions', async t => {
+  const { createServer } = await import('node:http')
+  const server = createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html')
+    res.end('<title>Loading</title><body><script>setTimeout(() => {document.title="Ready";document.body.id="ready"}, 140)</script>')
+  })
+  server.listen(0)
+  await once(server, 'listening')
+  t.after(() => server.close())
+  const url = ':' + server.address().port + '/app'
+  const actions = [{ waitForURL: url }, { evaluate: 'document.title' }]
+  for (const mode of ['batch', 'session']) {
+    const { code, stdout, stderr } = await run([mode, '--wait-until', 'domcontentloaded', '--wait-for', '#ready'],
+      JSON.stringify({ url, actions }))
+    assert.equal(code, 0, stderr + stdout)
+    assert.deepEqual(JSON.parse(stdout).results, [null, 'Ready'])
+  }
+})

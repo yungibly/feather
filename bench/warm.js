@@ -14,6 +14,7 @@ const { values } = parseArgs({ options: {
   budget: { type: 'string' }, rounds: { type: 'string' }, mode: { type: 'string' },
   executable: { type: 'string' }, json: { type: 'boolean' },
   matched: { type: 'boolean' }, compare: { type: 'boolean' },
+  deferred: { type: 'boolean' },
   'standard-png': { type: 'boolean' }, shell: { type: 'boolean' },
   prefetch: { type: 'string', default: 'off' },
 } })
@@ -43,6 +44,7 @@ const require = createRequire(import.meta.url)
 const config = {
   mode, budgetSeconds, rounds, warmups: 3, matched: !!values.matched, compare: !!values.compare,
   standardPNG: !!values['standard-png'],
+  deferred: !!values.deferred,
   prefetch: values.prefetch,
   executable: values.executable ?? chromium.executablePath({ headlessShell: values.shell }),
   sandbox: true, node: process.version,
@@ -72,7 +74,7 @@ async function trial(driver) {
   }
   let previous
   const run = async id => {
-    worker.stdin.write(JSON.stringify(fixture(id, output)) + '\n')
+    worker.stdin.write(JSON.stringify(fixture(id, output, config.deferred)) + '\n')
     const png = check(await readReply(), id, output)
     if (previous) assert(!png.equals(previous), driver + ' returned an unchanged screenshot for job ' + id)
     previous = png

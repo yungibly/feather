@@ -16,15 +16,35 @@ const html = `<!doctype html><meta charset="utf-8"><title>Tasks</title>
   <output>Waiting</output>
 </form>
 <script>
-  document.querySelector('form').onsubmit = event => {
-    event.preventDefault()
-    const result = document.querySelector('output')
-    result.textContent = 'Saved ' + document.querySelector('input').value
-    if (event.isTrusted) result.style.background = 'rgb(5, 97, 76)'
-  }
+  (() => {
+    const input = document.querySelector('#task')
+    let filled, clicked
+    input.addEventListener('input', event => {
+      filled = event.isTrusted ? input.value : undefined
+      clicked = false
+    })
+    document.querySelector('button').onclick = event => { clicked = event.isTrusted }
+    input.form.onsubmit = event => {
+      event.preventDefault()
+      if (!event.isTrusted || !clicked || filled !== input.value) return
+      const result = document.querySelector('output')
+      result.textContent = 'Saved ' + filled
+      result.style.background = 'rgb(5, 97, 76)'
+    }
+  })()
 </script>`
-export function fixture(id, path) {
-  return { id, html, viewport, actions: [
+// Optional UI with asynchronous validation. Both drivers receive the same
+// HTML for a given job. The form's final appearance stays the same.
+function delayed(id) {
+  const ms = 4 + Math.abs(id * 7) % 12
+  return html.replace('<button>', '<button disabled>') + `<script>
+    document.querySelector('#task').oninput = event => {
+      if (event.isTrusted) setTimeout(() => document.querySelector('button').disabled = false, ${ms})
+    }
+  </script>`
+}
+export function fixture(id, path, deferred = false) {
+  return { id, html: deferred ? delayed(id) : html, viewport, actions: [
     { fill: '#task', value: 'Job ' + id },
     { click: 'button' },
     { evaluate: 'document.querySelector("output").textContent' },

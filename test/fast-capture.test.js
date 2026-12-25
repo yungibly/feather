@@ -2,21 +2,28 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chromium } from '../index.js'
 
+// GPU and software text antialiasing can differ on macOS. Paint the input and
+// output state as integer-aligned rectangles and check the actual text via DOM.
 const html = `<!doctype html>
 <style>
-  body { margin: 0; height: 360px; padding: 16px; box-sizing: border-box; background: white }
-  input, button { appearance: none; background: white; color: black; border: 1px solid;
-    font: 16px sans-serif; padding: 5px; outline: none; caret-color: transparent }
-  output { display: block; margin-top: 10px }
+  body { margin: 0; height: 360px; background: white }
+  input, button, output { position: absolute; left: 16px; top: 16px; width: 180px; height: 32px;
+    appearance: none; background: white; border: 0; border-radius: 0; padding: 0; outline: none;
+    color: transparent; caret-color: transparent; overflow: hidden }
+  input:not(:placeholder-shown) { background: #ace }
+  button { left: 212px; width: 100px; background: #456 }
+  output { top: 64px; width: 0; background: black }
 </style>
-<input><button>Save</button><output></output>
+<input placeholder=" "><button>Save</button><output></output>
 <script>
   let count = 0
   document.querySelector('button').onclick = event => {
     if (!event.isTrusted) return
     ++count
     document.body.style.background = 'rgb(' + (count * 40) + ', 97, 76)'
-    document.querySelector('output').textContent = document.querySelector('input').value + ' #' + count
+    const output = document.querySelector('output')
+    output.textContent = document.querySelector('input').value + ' #' + count
+    output.style.width = count * 60 + 'px'
   }
 </script>`
 
@@ -37,18 +44,22 @@ async function captures(options, optimizeForSpeed) {
     }
     images.push(await shot(true))
 
-    // Decode only after the sequence. Check the last pixel, including below the fold.
+    // Decode only after the sequence. Check the filled input, progress bar and
+    // last pixel, including below the fold.
     for (const [i, png] of images.entries()) {
-      const pixel = await page.evaluate(async data => {
+      const pixels = await page.evaluate(async data => {
         const img = new Image()
         img.src = 'data:image/png;base64,' + data
         await img.decode()
-        const ctx = new OffscreenCanvas(1, 1).getContext('2d')
-        ctx.drawImage(img, 1 - img.width, 1 - img.height)
-        return [img.width, img.height, ...ctx.getImageData(0, 0, 1, 1).data]
+        const ctx = new OffscreenCanvas(img.width, img.height).getContext('2d')
+        ctx.drawImage(img, 0, 0)
+        const pixel = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data)
+        return [img.width, img.height, pixel(24, 24), pixel(img.width - 1, img.height - 1),
+          ...[46, 106, 166, 226].map(x => pixel(x, 80))]
       }, png.toString('base64'))
-      const rgb = i === 0 ? [255, 255, 255] : [40 * Math.min(i, 4), 97, 76]
-      assert.deepEqual(pixel, [360, i === 5 ? 360 : 144, ...rgb, 255], 'frame ' + i)
+      const bg = i === 0 ? [255, 255, 255, 255] : [40 * Math.min(i, 4), 97, 76, 255]
+      const bar = [1, 2, 3, 4].map(n => n <= i ? [0, 0, 0, 255] : bg)
+      assert.deepEqual(pixels, [360, i === 5 ? 360 : 144, [170, 204, 238, 255], bg, ...bar], 'frame ' + i)
     }
     return images
   } finally {
