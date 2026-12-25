@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      platforms:
+        description: JSON list of operating systems for the browser suite
+        type: string
 
 permissions:
   contents: read
@@ -19,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         # Jammy permits Chromium's user-namespace sandbox for downloaded builds.
-        os: [ubuntu-22.04, macos-15]
+        os: ${{ fromJSON(inputs.platforms || '["ubuntu-22.04","macos-15-intel"]') }}
         node: ['24']
         include:
           - os: ubuntu-22.04
