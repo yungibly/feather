@@ -22,9 +22,9 @@ npx --no-install feather --help
 
 ## High-throughput jobs
 
-For static screenshots and form tests, try `feather batch --shell --fast --prefetch`. In the [warm-browser benchmark](https://github.com/yungibly/feather/tree/main/bench), Feather completed **205 verified jobs in 10 seconds** versus **67 for stock Playwright** (3.06×). These are medians of three trials. Both reused the same Chrome Headless Shell under four CPUs of quota and a 16 GiB limit. Every job created a fresh context, filled and submitted a form, checked the result and wrote an 800 × 450 PNG. All 200 paired images matched pixel for pixel.
+For static screenshots and form tests, try `feather batch --shell --fast --prefetch`. In the [warm-browser benchmark](https://github.com/yungibly/feather/tree/main/bench), Feather completed **216 verified jobs in 10 seconds** versus **66 for stock Playwright** (3.27×). These are medians of three trials. Both reused the same Chrome Headless Shell under four CPUs of quota and a 16 GiB limit. Every job created a fresh context, filled and submitted a form, checked the result and wrote an 800 × 450 PNG. All 196 paired images matched pixel for pixel.
 
-The benchmark uses the JavaScript APIs. When both drivers prepared a spare context and used matching compositor flags, the ratio was **2.62×**. With the same page reused for related jobs, it was **3.23×**. Desktop Chromium, remote loads, large images and animation can give different results.
+The benchmark uses the JavaScript APIs. When both drivers prepared a spare context, used matching compositor flags and wrote byte-identical PNGs, Feather completed 205 jobs to Playwright’s 89 (**2.30×**). The separate shared-page test reached **3.23×** with fast compression. Desktop Chromium, remote loads, large images and animation can give different results.
 
 ```sh
 # From the source directory, with Chrome Headless Shell installed
@@ -35,7 +35,7 @@ node examples/fast.mjs
 The three switches are independent.
 
 - **`--shell`** selects the separate Chrome Headless Shell browser shipped for Playwright's headless Chromium runs. Feather looks for `FEATHER_CHROMIUM_SHELL`, an executable on PATH, then the Playwright browser cache. If needed, install it once using `npx playwright@1.62.1 install chromium-headless-shell`. A custom cache can be set with `PLAYWRIGHT_BROWSERS_PATH`. Omit this flag for the full desktop browser, including when your test depends on desktop Chrome features.
-- **`--fast`** uses software compositing, unpaced frames, grouped native mouse commands for single clicks and Chromium's faster lossless PNG encoder. PNGs were about 55% larger on this fixture. Use `optimizeForSpeed: false` in screenshot options to request standard compression. Leave fast mode off for GPU, animation, frame timing and other timing-sensitive tests.
+- **`--fast`** uses software compositing, unpaced frames, grouped native mouse commands for single clicks and Chromium's faster lossless PNG encoder. PNGs were about 55% larger on this fixture. Use `optimizeForSpeed: false` in screenshot options to request standard compression. Software and GPU rendering can differ, including text antialiasing on macOS. Leave fast mode off for GPU, animation, frame timing or exact visual baselines made in another mode.
 - **`--prefetch`** prepares one unused blank page in a separate context while the current job runs. It never starts the next job's actions early. It increases the amount of live browser state. A spare can adapt to changes in viewport or timeout. Other context changes discard the spare. `browser.contexts()` lists active contexts handed to callers. Use `await browser.clearPrefetch()` between bursts to release the unused context, or close the browser as usual.
 
 The library equivalents are `chromium.launch({ headlessShell: true, fast: true })` and `browser.newPage({ prefetch: true })` or `browser.withPage(fn, { prefetch: true })`. See [the complete example](examples/fast.mjs).

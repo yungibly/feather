@@ -1,61 +1,65 @@
-# Warm Chromium throughput, Feather 0.2.0
+# Feather 0.3.0 benchmarks
 
-Both drivers launched Chromium **once per trial** and ran three warmup jobs before timing. The workload was the same [form, click, read and screenshot job](fixture.js) used in the original benchmark. Each trial had 10 seconds under the same Linux CPU and memory limits.
+The main test counts completed jobs in a fixed time, including checking the text and reading the file. Both clients use **warm Chromium**. See also the [delayed controls, large captures and Fastshot comparisons](secondary.md). All figures come from local fixtures on one host.
 
-## Verified jobs
+## Completed jobs per 10 seconds
 
-The numbers in parentheses are the three trial counts. Ratios use the median count for each driver. The links open the raw results, including resource counters.
+Linux x64, Node 24.22.3, Playwright 1.62.1, Chrome Headless Shell 151.0.7922.34. Both drivers launched the same sandboxed executable in the same Linux cgroup v2 with a four-core CPU quota (`cpu.max = 400000 100000`) and 16 GiB memory limit. The [coordinator](warm.js) checks limits and worker membership, alternates driver order and rejects trials with an OOM kill.
 
-| Browser and lifetime | Optimizations | Playwright | Feather | Ratio |
-| --- | --- | ---: | ---: | ---: |
-| [Headless Shell, new context](results/shell-isolated.json) | Feather fast mode and one spare | 66 (66, 67, 65) | 217 (217, 226, 215) | **3.29×** |
-| [Headless Shell, new context](results/shell-standard-png.json) | Same, standard PNG compression with 186 byte-identical pairs | 63 (57, 63, 66) | 217 (211, 219, 217) | **3.44×** |
-| [Headless Shell, new context](results/shell-isolated-matched.json) | Both prepare a spare and use matching compositor flags | 81 (75, 90, 81) | 221 (221, 226, 155) | 2.73× |
-| [Headless Shell, shared page](results/shell-page-matched.json) | Matching compositor flags, no spares | 154 (154, 164, 153) | 521 (506, 521, 544) | **3.38×** |
-| [Desktop Chromium, new context](results/warm-isolated.json) | Feather fast mode, no spares | 29 (27, 29, 30) | 46 (44, 46, 47) | 1.59× |
-| [Desktop Chromium, shared page](results/warm-page.json) | Feather fast mode, no spares | 141 (141, 135, 143) | 421 (378, 421, 425) | 2.99× |
+Each [worker](warm-worker.js) launched one browser ahead of timing and ran three warmups. The coordinator sent one request at a time. Each job loaded a [form](fixture.js), filled a unique value, clicked Save, checked the result and wrote an 800 × 450 PNG. Both drivers created and disposed a fresh browser context per request, except for the shared-page test.
 
-**New context** means both drivers create and dispose a browser context and page per job. A spare is one unused, fully initialized blank page with its own new context. Preparation starts during the first timed job, never during warmup. Only one submitted job is outstanding. At most one spare is reserved. Used contexts are never recycled.
+A job counts only if the reply, text and PNG file checks completed before the deadline. Consecutive duplicate images fail the run. The first warmup checks a trusted-submit color. After timing, the harness compares every common job ID, decoding each pixel with `pngjs` if the bytes differ. Standard compression requires byte-for-byte agreement.
 
-**Shared page** means both drivers reuse one context and page. Each job writes the HTML again, runs all actions, saves a new PNG and returns a unique response. This mode is appropriate for related jobs that trust each other. Storage and JavaScript globals can persist across commands.
+### Final trials
 
-The primary comparison uses the normal Playwright 1.62.1 API, its headless browser build and its default rendering flags. Feather adds software compositing and disables frame pacing in fast mode. The **matching compositor** controls also pass `--disable-frame-rate-limit --disable-gpu-vsync --disable-gpu-compositing` to Playwright. The matching spare control additionally implements the same one-page lookahead for Playwright. Each driver still uses its own automation and PNG encoding implementation. Timings are host-specific. Large images, animation, expensive page scripts and remote navigation can all change these ratios.
+Saved text requires trusted input, click and submit events on every job. The deferred form begins with Save disabled. It enables the button after a 4–15 ms timer triggered by input. Ratios compare median completed counts across three rounds.
 
-## CPU and memory
+| Mode | Playwright jobs | Feather jobs | Ratio | PNG pairs |
+| --- | ---: | ---: | ---: | ---: |
+| [Stock, isolated](results/release-trusted.json) | 66 (69, 61, 66) | 216 (216, 223, 183) | 3.27× | 196 pixel-identical |
+| [Strict, isolated](results/release-strict.json) | 89 (89, 85, 89) | 205 (205, 194, 214) | 2.30× | 263 byte-identical |
+| [Strict, isolated with delayed button](results/release-deferred.json) | 88 (91, 84, 88) | 184 (190, 176, 184) | 2.09× | 263 byte-identical |
 
-Node 24.22.3, Linux x64. A single cgroup v2 enforced `cpu.max = 400000 100000` (four CPU cores of quota) and `memory.max = 17179869184` (16 GiB). Both workers and their browser trees inherited these limits. The harness checks worker membership and verifies the limits before and after each trial. The drivers run serially, alternating which goes first. No OOM kills occurred.
+Stock Playwright uses its standard Chromium launch settings, with sandboxing enabled. Feather uses `fast: true` and prepares one spare, an unused context with a blank page. Preparation starts during the timed section. Used contexts never go back into the pool. The strict controls give Playwright the same prefetch and compositor flags (`--disable-frame-rate-limit --disable-gpu-vsync --disable-gpu-compositing`) and require both drivers to use standard PNG compression.
 
-Within each row both used the same sandboxed browser executable. The Headless Shell rows used Chrome Headless Shell 151.0.7922.34 from Playwright. The desktop rows used system Chromium 156.0.8078.79. The two browser builds are separate experiments.
+### Initial release candidate
 
-| New context, Headless Shell, stock Playwright comparison | Playwright | Feather |
+The earlier fixture checked saved text and the submit indicator without requiring every event to be trusted. Matching settings here means both drivers used the same compositor flags and the same prefetch strategy, with Feather's fast PNG encoder enabled. The shared-page test reused the same page and context and replaced the HTML every job. Use it for related tasks that can share browser state.
+
+| Mode | Playwright jobs | Feather jobs | Ratio | PNG pairs |
+| --- | ---: | ---: | ---: | ---: |
+| [Stock, isolated](results/release-shell-isolated.json) | 67 (68, 67, 65) | 205 (213, 205, 195) | 3.06× | 200 pixel-identical |
+| [Stock, isolated, standard PNG](results/release-standard-png.json) | 66 (62, 66, 67) | 188 (123, 206, 188) | 2.85× | 195 byte-identical |
+| [Matching settings, isolated](results/release-matched.json) | 87 (87, 88, 74) | 228 (228, 243, 209) | 2.62× | 249 pixel-identical |
+| [Matching settings, shared page](results/release-page.json) | 163 (159, 166, 163) | 527 (527, 523, 565) | 3.23× | 488 pixel-identical |
+
+The initial standard PNG series had a slow first round with other activity in the cgroup. All three rounds are included.
+
+## Resource usage
+
+| Final stock comparison | Playwright | Feather |
 | --- | ---: | ---: |
-| Median CPU seconds consumed per 10 s trial | 12.35 | 26.75 |
-| Aggregate CPU time per completed job | 186.7 ms | 121.4 ms |
-| Median sampled peak cgroup memory | 723.6 MiB | 622.5 MiB |
-| Mean PNG size | 11,310 B | 17,589 B |
+| Median CPU seconds per 10 s trial | 13 s | 28.37 s |
+| Aggregate CPU time per completed job | 200.1 ms | 138.9 ms |
+| Median sampled peak cgroup memory | 844.9 MiB | 795.7 MiB |
+| Mean PNG size | 11308 B | 17577 B |
 
-Feather used more of the available CPU quota during the trial and less CPU time per job. CPU counters include the entire group, including the coordinator, browser, any background work and the final in-flight job. Memory samples use the same scope at 50 ms intervals and include file cache. Those samples can miss brief peaks.
+Feather used more of the available CPU quota per second but less CPU per completed job. Resource counters cover the entire group, including file cache, background work and the last late job. That job never counts toward throughput. Memory sampling at 50 ms can miss brief peaks. The faster lossless encoder produced about 55% larger files on this fixture.
 
-## Checks
-
-Every job loads the same local form at 800 × 450, fills a unique value, submits it with a native mouse click, evaluates the output and writes a PNG to disk. The coordinator checks the job ID, saved text, PNG signature, dimensions, file length and end marker. It rejects consecutive duplicate images. The first warmup also decodes the page's trusted-submit success color. Results arriving after the deadline are validated but excluded from the job count.
-
-With `--compare`, the harness compares every common completed job ID between drivers after timing. It checks bytes first and uses `pngjs` to compare all decoded RGBA pixels when compression differs. The primary run matched all 198 pairs. Fast compression produced files about 55% larger. For exact compressed-byte comparisons use `--standard-png --compare`. The benchmark aborts on a mismatch.
+These experiments use the JavaScript APIs in equivalent Node workers. Each driver brings its own input checks and browser configuration. Results for GPU rendering, animations, remote navigation and the full desktop build can differ substantially. See [the previous comparison including desktop Chromium](v0.2.md) and [earlier startup measurements](v0.1.md).
 
 ## Reproduce on Linux
 
-Use a cgroup v2 with finite limits. Run on a quiet machine and use an init process that collects exited Chromium helpers in containers. From the source directory, install the optional benchmark dependencies and browser.
+Use a quiet cgroup v2 host with finite limits and a process reaper such as Docker's `--init` in containers. Only the comparisons need Playwright and pngjs.
 
 ```sh
 npm install --no-save --package-lock=false playwright@1.62.1 pngjs@7.0.0
 npx --no-install playwright install chromium-headless-shell
 
 node bench/warm.js --shell --mode isolated --prefetch feather --compare --json
-node bench/warm.js --shell --mode isolated --prefetch both --matched --compare --json
+node bench/warm.js --shell --mode isolated --prefetch both --matched --standard-png --compare --json
+node bench/warm.js --shell --mode isolated --prefetch both --matched --standard-png --deferred --compare --json
 node bench/warm.js --shell --mode page --matched --compare --json
-node bench/warm.js --shell --mode isolated --prefetch feather --standard-png --compare --json
-node bench/warm.js --mode isolated --compare --json
-node bench/warm.js --mode page --compare --json
 ```
 
-Defaults are `--budget 10 --rounds 3`. Use `--executable PATH` to choose a particular binary for both drivers. Only the benchmark needs Playwright or pngjs. [Earlier launch and driver-only measurements](v0.1.md) describe Feather 0.1.0 and include browser startup in the measured time.
+Defaults are `--budget 10 --rounds 3`. Use `--executable PATH` to choose a specific binary for both drivers. The initial fixture is available in [the earlier commit](https://github.com/yungibly/feather/blob/60fc2be7c152ff3ef31c3104b931538c5d6af6d9/bench/fixture.js).

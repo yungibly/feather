@@ -1,4 +1,4 @@
-import { after, before, test } from 'node:test'
+import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -7,10 +7,10 @@ import { chromium } from '../index.js'
 import { decodeCapture } from '../lib/connection.js'
 
 let browser
-before(async () => { browser = await chromium.launch() })
 after(async () => { await browser?.close() })
 
 async function open(t, html, deviceScaleFactor = 1) {
+  browser ??= await chromium.launch()
   const page = await browser.newPage({ viewport: { width: 180, height: 100 }, deviceScaleFactor })
   t.after(() => page.close())
   await page.setContent('<!doctype html>' + html)
@@ -23,12 +23,15 @@ function dimensions(png) {
   return [png.readUInt32BE(16), png.readUInt32BE(20)]
 }
 
-test('fragmented CDP image data handles base64 boundaries and falls back for unusual JSON', () => {
-  const header = '{"id":7,"result":{"data":"'
-  const trailer = '"},"sessionId":"ABC"}'
+const header = '{"id":7,"result":{"data":"'
+const trailer = '"},"sessionId":"ABC"}'
+
+test('fragmented CDP image data handles base64 boundaries', () => {
   for (const n of [253, 254, 255]) {
     const source = Buffer.from(Array.from({ length: n }, (_, i) => 255 - i))
     const data = source.toString('base64')
+    // The terminating NUL can arrive on its own.
+    assert.deepEqual(decodeCapture([header + data + trailer], 7, 'ABC'), source)
     const parts = [header, ...data.slice(0, -5), data.slice(-5) + trailer]
     assert.deepEqual(decodeCapture(parts, 7, 'ABC'), source)
     for (let i = 0; i <= data.length - 4; i++) {
@@ -36,13 +39,27 @@ test('fragmented CDP image data handles base64 boundaries and falls back for unu
       assert.deepEqual(decodeCapture(chunks, 7, 'ABC'), source)
     }
   }
+})
+
+test('fragmented CDP image fallback preserves the entire frame for JSON parsing', () => {
+  // Split the final quartet or discover unfamiliar JSON after decoding a prefix.
+  // Escapes and extra fields are aligned to get past the base64 length check.
+  const data = 'AQID////AA=='
+  const escaped = data.replaceAll('/', '\\/')
   for (const chunks of [
-    [header.slice(0, 4), header.slice(4) + '////' + trailer],
-    [header + '////' + trailer.slice(0, 4), trailer.slice(4)],
-    [header, '\\/\\/\\/\\/' + trailer],
-    [header + '////","extra":"', 'AAAA' + trailer],
-    [header, 'AAAA' + trailer.replace('ABC', 'XYZ')],
-  ]) assert.equal(decodeCapture(chunks, 7, 'ABC'), undefined)
+    [header.slice(0, 4), header.slice(4) + data + trailer],
+    [header + data + trailer.slice(0, 4), trailer.slice(4)],
+    [header, data + trailer.replace('ABC', 'XYZ')],
+    [header + data.slice(0, -2), '==' + trailer],
+    [header + data, trailer],
+    [header + escaped.slice(0, 4), escaped[4], escaped.slice(5) + trailer],
+    [header + data, '","extras":"', 'AAAA' + trailer],
+  ]) {
+    const original = chunks.join('')
+    assert.equal(decodeCapture(chunks, 7, 'ABC'), undefined)
+    assert.equal(chunks.join(''), original)
+    assert.equal(JSON.parse(chunks.join('')).result.data, data)
+  }
 })
 
 test('large screenshots match raw CDP data without changing its return type', async t => {

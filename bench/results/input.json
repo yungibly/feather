@@ -1,0 +1,115 @@
+{
+  "config": {
+    "trigger": "input",
+    "rounds": 3,
+    "warmups": 4,
+    "jobsPerRound": 24,
+    "viewport": {
+      "width": 800,
+      "height": 450
+    },
+    "executable": "/workspace/scratch/browsers/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell",
+    "sandbox": true,
+    "fastFeather": true,
+    "node": "v24.22.3",
+    "platform": "linux",
+    "limits": {
+      "membership": "/",
+      "cpuMax": "400000 100000",
+      "memoryMax": "17179869184"
+    },
+    "playwright": "1.62.1",
+    "feather": "0.3.0",
+    "chromium": "151.0.7922.34"
+  },
+  "samples": [
+    {
+      "round": 1,
+      "order": [
+        "playwright",
+        "feather"
+      ],
+      "playwright": {
+        "completed": 24,
+        "seconds": 1.565,
+        "jobsPerSecond": 15.34,
+        "timerP50Ms": 9.7,
+        "readyToClickP50Ms": 31.5,
+        "readyToClickP95Ms": 52.8
+      },
+      "feather": {
+        "completed": 24,
+        "seconds": 0.602,
+        "jobsPerSecond": 39.84,
+        "timerP50Ms": 10.2,
+        "readyToClickP50Ms": 2.55,
+        "readyToClickP95Ms": 19.615
+      }
+    },
+    {
+      "round": 2,
+      "order": [
+        "feather",
+        "playwright"
+      ],
+      "feather": {
+        "completed": 24,
+        "seconds": 0.419,
+        "jobsPerSecond": 57.29,
+        "timerP50Ms": 9.65,
+        "readyToClickP50Ms": 2.1,
+        "readyToClickP95Ms": 3.77
+      },
+      "playwright": {
+        "completed": 24,
+        "seconds": 1.729,
+        "jobsPerSecond": 13.88,
+        "timerP50Ms": 10,
+        "readyToClickP50Ms": 32.95,
+        "readyToClickP95Ms": 51.38
+      }
+    },
+    {
+      "round": 3,
+      "order": [
+        "playwright",
+        "feather"
+      ],
+      "playwright": {
+        "completed": 24,
+        "seconds": 1.814,
+        "jobsPerSecond": 13.234,
+        "timerP50Ms": 10.5,
+        "readyToClickP50Ms": 40.05,
+        "readyToClickP95Ms": 59.905
+      },
+      "feather": {
+        "completed": 24,
+        "seconds": 0.4,
+        "jobsPerSecond": 60.047,
+        "timerP50Ms": 9.65,
+        "readyToClickP50Ms": 1.8,
+        "readyToClickP95Ms": 2.585
+      }
+    }
+  ],
+  "summary": {
+    "feather": {
+      "completed": 24,
+      "seconds": 0.419,
+      "jobsPerSecond": 57.29,
+      "timerP50Ms": 9.65,
+      "readyToClickP50Ms": 2.1,
+      "readyToClickP95Ms": 3.77
+    },
+    "playwright": {
+      "completed": 24,
+      "seconds": 1.729,
+      "jobsPerSecond": 13.88,
+      "timerP50Ms": 10,
+      "readyToClickP50Ms": 32.95,
+      "readyToClickP95Ms": 52.8
+    },
+    "featherVsPlaywright": 4.128
+  }
+}

@@ -1,0 +1,157 @@
+{
+  "config": {
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "dpr": 1,
+    "quality": 90,
+    "warmups": 1,
+    "rounds": 5,
+    "standardPNG": false,
+    "executablePath": "/workspace/scratch/browsers/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell",
+    "node": "v24.22.3",
+    "playwright": "1.62.1",
+    "feather": "0.3.0",
+    "featherFast": true,
+    "sandbox": true,
+    "limits": {
+      "membership": "/",
+      "cpuMax": "400000 100000",
+      "memoryMax": "17179869184"
+    },
+    "chromium": "151.0.7922.34"
+  },
+  "png": {
+    "byteMatches": 0,
+    "pixelMatches": 5,
+    "playwright": {
+      "peakNodeMiB": 213.48828125,
+      "medianMs": 467.80271300000004,
+      "samples": [
+        {
+          "ms": 590.5440429999999,
+          "bytes": 6238379,
+          "digest": "0bf1e191baed2a5a54d3745fc700bf5ad8a58649de487bd495c6830a24e1b783"
+        },
+        {
+          "ms": 532.6484030000001,
+          "bytes": 6238389,
+          "digest": "b3a5e64412e61bbe88d804eb87479029587e5fc7e20133b3fbd7c9c595bd6adf"
+        },
+        {
+          "ms": 460.73684000000003,
+          "bytes": 6238379,
+          "digest": "0bf1e191baed2a5a54d3745fc700bf5ad8a58649de487bd495c6830a24e1b783"
+        },
+        {
+          "ms": 467.80271300000004,
+          "bytes": 6238389,
+          "digest": "b3a5e64412e61bbe88d804eb87479029587e5fc7e20133b3fbd7c9c595bd6adf"
+        },
+        {
+          "ms": 438.6168090000001,
+          "bytes": 6238379,
+          "digest": "0bf1e191baed2a5a54d3745fc700bf5ad8a58649de487bd495c6830a24e1b783"
+        }
+      ]
+    },
+    "feather": {
+      "peakNodeMiB": 101.953125,
+      "medianMs": 306.9748199999999,
+      "samples": [
+        {
+          "ms": 316.302333,
+          "bytes": 6243151,
+          "digest": "9cca369261edd421537d3667afd8e46aec7ade37be8974502fd70f1d25d33dac"
+        },
+        {
+          "ms": 284.3504939999999,
+          "bytes": 6243151,
+          "digest": "00b2ae14743303856fc57d1653235c6d8cb9fb6501b38d16ecbd416c50f07b76"
+        },
+        {
+          "ms": 306.9748199999999,
+          "bytes": 6243151,
+          "digest": "9cca369261edd421537d3667afd8e46aec7ade37be8974502fd70f1d25d33dac"
+        },
+        {
+          "ms": 256.28221899999994,
+          "bytes": 6243151,
+          "digest": "00b2ae14743303856fc57d1653235c6d8cb9fb6501b38d16ecbd416c50f07b76"
+        },
+        {
+          "ms": 308.98349400000006,
+          "bytes": 6243151,
+          "digest": "9cca369261edd421537d3667afd8e46aec7ade37be8974502fd70f1d25d33dac"
+        }
+      ]
+    }
+  },
+  "jpeg": {
+    "byteMatches": 5,
+    "pixelMatches": 5,
+    "feather": {
+      "peakNodeMiB": 58.57421875,
+      "medianMs": 150.17126499999995,
+      "samples": [
+        {
+          "ms": 123.58805100000001,
+          "bytes": 1710119,
+          "digest": "51f80c0ecb0931a08fc366490d38f8ed80115303b7d564bc507fff47fc1a3ec8"
+        },
+        {
+          "ms": 128.66796500000004,
+          "bytes": 1710013,
+          "digest": "2f9ec414193958cc4c394063ea47c7d6dc94d676c6d0a8fdadeb8209936700aa"
+        },
+        {
+          "ms": 150.17126499999995,
+          "bytes": 1710119,
+          "digest": "51f80c0ecb0931a08fc366490d38f8ed80115303b7d564bc507fff47fc1a3ec8"
+        },
+        {
+          "ms": 183.45634299999995,
+          "bytes": 1710013,
+          "digest": "2f9ec414193958cc4c394063ea47c7d6dc94d676c6d0a8fdadeb8209936700aa"
+        },
+        {
+          "ms": 156.79301799999996,
+          "bytes": 1710119,
+          "digest": "51f80c0ecb0931a08fc366490d38f8ed80115303b7d564bc507fff47fc1a3ec8"
+        }
+      ]
+    },
+    "playwright": {
+      "peakNodeMiB": 161.53515625,
+      "medianMs": 142.23047999999994,
+      "samples": [
+        {
+          "ms": 146.77366399999994,
+          "bytes": 1710119,
+          "digest": "51f80c0ecb0931a08fc366490d38f8ed80115303b7d564bc507fff47fc1a3ec8"
+        },
+        {
+          "ms": 187.14730599999996,
+          "bytes": 1710013,
+          "digest": "2f9ec414193958cc4c394063ea47c7d6dc94d676c6d0a8fdadeb8209936700aa"
+        },
+        {
+          "ms": 142.23047999999994,
+          "bytes": 1710119,
+          "digest": "51f80c0ecb0931a08fc366490d38f8ed80115303b7d564bc507fff47fc1a3ec8"
+        },
+        {
+          "ms": 122.92861000000016,
+          "bytes": 1710013,
+          "digest": "2f9ec414193958cc4c394063ea47c7d6dc94d676c6d0a8fdadeb8209936700aa"
+        },
+        {
+          "ms": 123.436422,
+          "bytes": 1710119,
+          "digest": "51f80c0ecb0931a08fc366490d38f8ed80115303b7d564bc507fff47fc1a3ec8"
+        }
+      ]
+    }
+  }
+}

@@ -226,9 +226,14 @@ export class BrowserContext {
   async clearCookies() { await this.#send('Storage.clearCookies') }
 
   close() {
-    if (this.#closing) return this.#closing
     if (this.#closed) return Promise.resolve()
-    this.#closing = this.#send('Target.disposeBrowserContext').finally(() => this._end())
+    if (this.#closing) return this.#closing
+    this.#closing = this.#send('Target.disposeBrowserContext').then(() => this._end(), error => {
+      // A failed disposal can leave a live context. Allow another close()
+      // to retry unless a disconnect already ended it.
+      this.#closing = undefined
+      throw error
+    })
     return this.#closing
   }
 
