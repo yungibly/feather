@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Jammy permits Chromium's user-namespace sandbox for downloaded builds.
+        os: [ubuntu-22.04, macos-latest]
+        node: ['24']
+        include:
+          - os: ubuntu-22.04
+            node: '22.12.0'
+    env:
+      PLAYWRIGHT_VERSION: '1.62.1'
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.ci-cache/browsers
+      NPM_CONFIG_CACHE: ${{ github.workspace }}/.ci-cache/npm
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - uses: actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1
+        with:
+          path: .ci-cache
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ env.PLAYWRIGHT_VERSION }}
+      - name: Install test-only dependencies and both Chromium builds
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSION" pngjs@7.0.0
+          npx --no-install playwright install chromium
+          node -p '"FEATHER_CHROMIUM=" + require("playwright").chromium.executablePath()' >> "$GITHUB_ENV"
+
+      - name: Desktop Chromium integration tests
+        run: npm test
+      - name: Headless Shell isolation tests
+        run: FEATHER_TEST_SHELL=1 node --test --test-timeout=30000 test/prefetch.test.js
+      - name: Install the packed CLI and library offline in a clean directory
+        run: |
+          package=$(npm pack --silent --ignore-scripts)
+          dir=$(mktemp -d)
+          cp "$package" "$dir/package.tgz"
+          cd "$dir"
+          npm install --prefix . --offline --no-audit --no-fund --ignore-scripts ./package.tgz
+          ./node_modules/.bin/feather run node_modules/feather-cdp/examples/forecast.mjs
+          node node_modules/feather-cdp/examples/fast.mjs
+          test -s forecast.png
+          test -s forecast/today.png
+          test -s forecast/tomorrow.png
+
+      - name: Compare rendered PNGs against Playwright and smoke-test timing
+        if: runner.os == 'Linux' && matrix.node == '24'
+        run: |
+          node bench/parity.js
+          node bench/run.js --rounds 1 --jobs 2 --json > timings.json
+
+      - name: Measure warm throughput in a bounded Linux cgroup
+        if: github.event_name == 'workflow_dispatch' && runner.os == 'Linux' && matrix.node == '24'
+        run: |
+          # Only systemd needs privilege to set the limits. Both drivers run as the runner.
+          sudo systemd-run --quiet --wait --pipe --collect --working-directory="$PWD" \
+            --uid="$(id -u)" --gid="$(id -g)" --property=CPUQuota=200% --property=MemoryMax=4G \
+            --setenv="HOME=$HOME" --setenv="PATH=$PATH" --setenv="PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" \
+            "$(command -v node)" bench/warm.js --shell --mode isolated --prefetch feather \
+            --compare --rounds 3 --budget 5 --json > warm.json
+      - name: Save benchmark results
+        if: github.event_name == 'workflow_dispatch' && runner.os == 'Linux' && matrix.node == '24'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: benchmark-results
+          path: |
+            timings.json
+            warm.json
+          if-no-files-found: error
+          retention-days: 14
