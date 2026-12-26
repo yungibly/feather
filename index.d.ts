@@ -197,6 +197,9 @@ export interface RoleOptions extends TextOptions {
   level?: number
   checked?: boolean
   disabled?: boolean
+  selected?: boolean
+  pressed?: boolean
+  expanded?: boolean
 }
 export interface Keyboard {
   down(key: string): Promise<void>
