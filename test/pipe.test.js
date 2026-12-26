@@ -60,6 +60,23 @@ test('binary pipe handles arbitrary splits, coalescing, and malformed replies', 
     assert.throws(() => decode(hex(bad)))
 })
 
+test('deep DOM event data stays separate from the response nesting limit', () => {
+  const event = encode({ method: 'DOM.setChildNodes', params: null })
+  let nested = hex('f6')
+  for (let i = 0; i < 450; i++) {
+    const header = hex('d8185a 00000000 9f')
+    header.writeUInt32BE(nested.length + 2, 3)
+    nested = Buffer.concat([header, nested, hex('ff')])
+  }
+  const frame = Buffer.concat([event.subarray(0, -2), nested, hex('ff')])
+  frame.writeUInt32BE(frame.length - 7, 3)
+  const { method, params } = decode(frame)
+  assert.equal(method, 'DOM.setChildNodes')
+  let value = params
+  for (let i = 0; i < 450; i++) value = value[0]
+  assert.equal(value, null)
+})
+
 test('binary pipe preserves raw CDP, errors, events, JS values and image bytes across sessions', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'feather-pipe-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
@@ -103,7 +120,7 @@ test('binary pipe preserves raw CDP, errors, events, JS values and image bytes a
   assert(image.length > 65536)
   assert.deepEqual(await readFile(path), image)
   assert.equal(typeof raw.data, 'string')
-  assert.deepEqual((await a.send('Page.captureScreenshot')).data, image.toString('base64'))
-  assert.deepEqual(await b.screenshot(), Buffer.from(raw.data, 'base64'))
+  assert.equal((await a.send('Page.captureScreenshot')).data === image.toString('base64'), true, 'Large PNG differs')
+  assert((await b.screenshot()).equals(Buffer.from(raw.data, 'base64')), 'Second tab PNG differs')
   assert.equal((await b.pdf()).toString('ascii', 0, 5), '%PDF-')
 })
