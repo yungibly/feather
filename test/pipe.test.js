@@ -27,6 +27,7 @@ test('Chromium envelopes, optional binary values and JSON-compatible params', ()
   assert.deepEqual(result, JSON.parse(JSON.stringify(message)))
   assert.equal(Object.getPrototypeOf(result.special), Object.prototype)
   assert.throws(() => encode({ n: 1n }), TypeError)
+  assert.throws(() => encode({ n: Object(1n) }), TypeError)
   message.loop = message
   assert.throws(() => encode(message), /Circular/)
 })
@@ -40,6 +41,17 @@ test('binary pipe handles arbitrary splits, coalescing, and malformed replies', 
     for (let i = 0; i < stream.length; i += n) push(stream.subarray(i, i + n))
     assert.deepEqual(framesSeen, sequence)
   }
+  const large = Buffer.alloc(16 * 1024 * 1024 + 1, 0x20)
+  small.copy(large)
+  large.writeUInt32BE(large.length - 7, 3)
+  const seen = []
+  const push = frames(frame => seen.push(frame))
+  push(large.subarray(0, 4))
+  push(large.subarray(4, -1))
+  push(Buffer.concat([large.subarray(-1), small]))
+  assert.equal(seen.length, 2)
+  assert(seen[0].equals(large))
+  assert(seen[1].equals(small))
   for (let n = 0; n < data.length; n++) assert.throws(() => decode(data.subarray(0, n)))
   for (const bad of ['d8185a 80000000', 'd8185a 00000000', '7b226964223a31'])
     assert.throws(() => frames(assert.fail)(hex(bad)), /Invalid/)
@@ -62,10 +74,33 @@ test('binary pipe preserves raw CDP, errors, events, JS values and image bytes a
   assert.equal(await a.inputValue('input'), '世界')
   const value = { long: '𝄞'.repeat(76000), nested: [1, null, 2.5, true, 'x\0y', '\ud800'] }
   assert.deepEqual(await a.evaluate(x => x, value), value)
+  assert.deepEqual(await a.evaluate('[NaN, Infinity, -Infinity, -0]'), [null, null, null, 0])
+  assert.equal(await a.evaluate('-0'), -0)
+  assert.equal(await a.evaluate('Infinity'), Infinity)
+  assert.equal(await a.evaluate('NaN'), NaN)
+  await assert.rejects(a.evaluate('Array.from({length: 299}).reduce(x => [x], 0)'),
+    error => error.code === -32000 && /stack limit|too long/i.test(error.message))
+  assert.equal(await a.evaluate('1+2'), 3)
   await assert.rejects(a.send('Unknown.noSuchMethod'), /Unknown.noSuchMethod/)
+  // Force the screenshot across multiple pipe reads and avoid caret blinking.
+  await a.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    document.body.replaceChildren(canvas)
+    canvas.width = canvas.height = 320
+    const ctx = canvas.getContext('2d')
+    const pixels = ctx.createImageData(320, 320)
+    let seed = 23
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      seed = Math.imul(seed, 1664525) + 1013904223
+      pixels.data[i] = seed >>> 24
+      pixels.data[i + 3] = 255
+    }
+    ctx.putImageData(pixels, 0, 0)
+  })
   const path = join(dir, 'image.png')
   const [image, raw] = await Promise.all([a.screenshot({ path }), b.send('Page.captureScreenshot')])
   assert(Buffer.isBuffer(image))
+  assert(image.length > 65536)
   assert.deepEqual(await readFile(path), image)
   assert.equal(typeof raw.data, 'string')
   assert.deepEqual((await a.send('Page.captureScreenshot')).data, image.toString('base64'))
