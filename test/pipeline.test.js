@@ -5,8 +5,8 @@ import { setImmediate as nextTurn } from 'node:timers/promises'
 import { test } from 'node:test'
 import { Browser, chromium } from '../index.js'
 
-// Fail one CDP call without losing the connection or racing a real renderer.
-function transientFailure(command) {
+// Delay a renderer or fail one CDP call without racing real processes.
+function mockBrowser(command) {
   const connection = new EventEmitter(), live = new Set()
   let attempts = 0, serial = 0
   connection.cancel = () => {}
@@ -22,11 +22,11 @@ function transientFailure(command) {
     if (method === 'Target.disposeBrowserContext') live.delete(params.browserContextId)
     return {}
   }
-  return { browser: new Browser(connection, 'test', false), live, attempts: () => attempts }
+  return { browser: new Browser(connection, 'test', false), connection, live, attempts: () => attempts }
 }
 
 test('an individual page can retry a failed close without disposing its context', async () => {
-  const { browser, attempts } = transientFailure('Target.closeTarget')
+  const { browser, attempts } = mockBrowser('Target.closeTarget')
   const context = await browser.newContext()
   const page = await context.newPage()
   const closing = page.close()
@@ -43,7 +43,7 @@ test('an individual page can retry a failed close without disposing its context'
 })
 
 test('a later clear retries a failed spare disposal and leaves the active context alone', async () => {
-  const { browser, attempts, live } = transientFailure('Target.disposeBrowserContext')
+  const { browser, attempts, live } = mockBrowser('Target.disposeBrowserContext')
   const page = await browser.newPage({ prefetch: true })
   await nextTurn() // start the scheduled spare on the mock connection
   await assert.rejects(browser.clearPrefetch(), /Transient failure/)
@@ -53,6 +53,29 @@ test('a later clear retries a failed spare disposal and leaves the active contex
   assert.equal(attempts(), 2)
   assert.deepEqual([...live], [page.context().id])
   await page.close()
+  assert.equal(live.size, 0)
+})
+
+test('one spare can start during a pending handoff and be cleared independently', async () => {
+  const { browser, connection, live } = mockBrowser()
+  const hold = Promise.withResolvers(), send = connection.send
+  connection.send = (method, params, id) =>
+    method === 'Page.enable' && id === '2' ? hold.promise : send(method, params, id)
+  const first = await browser.newPage({ prefetch: true })
+  await nextTurn()
+  await first.close()
+  assert.deepEqual([...live], ['2'])
+  const active = browser.newPage({ prefetch: true })
+  await nextTurn()
+  assert.deepEqual([...live], ['2', '3'])
+  assert.deepEqual(browser.contexts(), [])
+  await browser.clearPrefetch()
+  assert.deepEqual([...live], ['2'])
+  hold.resolve({})
+  const page = await active
+  assert.equal(page.context().id, '2')
+  await page.close()
+  await nextTurn()
   assert.equal(live.size, 0)
 })
 

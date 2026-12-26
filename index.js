@@ -89,6 +89,23 @@ export class Browser extends EventEmitter {
     }
   }
 
+  #prepare(options, generation) {
+    const spare = { options }
+    this.#spare = spare
+    spare.page = nextTurn().then(async () => {
+      // A clear in the same turn can avoid launching a renderer entirely.
+      if (generation !== this.#generation || !this.isConnected()) return
+      spare.loading = true
+      try {
+        return await this.#freshPage(options, true)
+      } catch {
+        return null
+      } finally {
+        spare.loading = false
+      }
+    })
+  }
+
   // Keep at most one unused blank page ahead of the consumer. A used context
   // is always disposed by its owner and never returned to this slot.
   async newPage({ prefetch = false, ...options } = {}) {
@@ -98,7 +115,11 @@ export class Browser extends EventEmitter {
     const generation = this.#generation
     const spare = this.#spare
     this.#spare = undefined
-    let page = spare && await spare
+    // A short job can finish while the next renderer is still starting.
+    // Once this caller owns the pending reservation, start one successor
+    // during that wait if the same settings have already worked.
+    if (spare?.loading && isDeepStrictEqual(spare.options, copy)) this.#prepare(copy, generation)
+    let page = spare && await spare.page
     if (page) {
       try {
         if (page.isClosed() || !await page.context()._claim(page, copy)) {
@@ -115,13 +136,7 @@ export class Browser extends EventEmitter {
       await page.close().catch(() => {})
       throw new Error('Page closed during creation')
     }
-    if (!this.#spare && generation === this.#generation) {
-      // Dispatch the user's first command before starting speculative work.
-      // A clear during this turn can avoid launching an unused renderer entirely.
-      this.#spare = nextTurn().then(() => {
-        if (generation === this.#generation && this.isConnected()) return this.#freshPage(copy, true)
-      }).catch(() => null)
-    }
+    if (!this.#spare && generation === this.#generation) this.#prepare(copy, generation)
     return page
   }
 
@@ -131,7 +146,7 @@ export class Browser extends EventEmitter {
     const spare = this.#spare
     this.#spare = undefined
     if (spare) {
-      const release = spare.then(page => page?.close()).finally(() => this.#draining.delete(release))
+      const release = spare.page.then(page => page?.close()).finally(() => this.#draining.delete(release))
       this.#draining.add(release)
     }
     // A failed disposal leaves a hidden context with no caller to retry it.
