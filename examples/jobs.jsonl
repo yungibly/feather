@@ -1,0 +1,2 @@
+{"id":"capture","html":"<h1>All systems ready</h1>","actions":[{"screenshot":{"path":"ready.png","selector":"h1"}}]}
+{"id":"test","html":"<input id='name'>","actions":[{"fill":"#name","value":"Orchid"},{"evaluate":"document.querySelector('#name').value"}]}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>An alpine forecast</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; padding: 5vw; background: #f2efe8; color: #123a36; font: 16px system-ui, sans-serif }
+  main { max-width: 820px; margin: 0 auto }
+  header, nav, footer, button { display: flex; align-items: center; justify-content: space-between }
+  header { margin-bottom: 24px }
+  h1 { font-size: 24px; letter-spacing: -1px; margin: 0 }
+  nav { border: 1px solid #123a3633; padding: 4px; border-radius: 60px; gap: 4px }
+  button { border: 0; font: 600 14px system-ui; padding: 8px 17px; color: inherit;
+    border-radius: 60px; background: transparent; cursor: pointer }
+  [aria-pressed=true] { background: #123a36; color: white }
+  article { position: relative; background: #f8d4a0; border-radius: 24px; overflow: hidden }
+  svg { display: block; width: 100%; height: auto; min-height: 310px }
+  section { position: absolute; top: 10%; left: 6% }
+  h2 { margin: 0; font-size: 15px; text-transform: uppercase; letter-spacing: .11em }
+  output { display: block; font-size: clamp(80px, 11vw, 112px); line-height: 1.2; letter-spacing: -.07em }
+  footer { position: absolute; inset: auto 6% 9%; color: #fff; font-weight: 500 }
+  @media (max-width: 540px) { h1 { font-size: 19px } button { padding: 6px 10px } }
+</style>
+<main>
+  <header>
+    <h1>Field Notes</h1>
+    <nav aria-label="Choose day">
+      <button id="today" aria-pressed="true">Today</button>
+      <button id="tomorrow" aria-pressed="false">Tomorrow</button>
+    </nav>
+  </header>
+  <article>
+    <svg viewBox="0 0 820 410" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <circle cx="595" cy="145" r="91" fill="#fc704c"/>
+      <path fill="#de9060" d="M0 252 96 239 193 261 302 209 358 226 521 140 602 181 690 161 820 222V410H0Z"/>
+      <path fill="#b65c48" d="M0 280 94 261 249 295 360 242 450 223 532 244 692 154 738 168 820 119V410H0Z"/>
+      <path fill="#356859" d="M0 230 150 265 259 306 325 289 386 298 556 261 661 274 820 226V410H0Z"/>
+      <path fill="#123a36" d="M0 278Q150 268 337 325Q566 345 820 269V410H0Z"/>
+      <path id="trees" fill="#123a36"/>
+    </svg>
+    <section><h2>Mount Baker</h2><output>12°</output></section>
+    <footer><span id="sky">Clear skies</span><span>1,280 m</span></footer>
+  </article>
+</main>
+<script>
+  document.querySelector('#trees').setAttribute('d', Array.from({length: 69}, (_, i) => {
+    const x = 820 - i * 12, h = 15 + 34 * Math.sin(i * 7) ** 2
+    return `M${x-10} ${335 - 60 * (2*x/820-1)**2} l10 -${h} 10 ${h}Z`
+  }).join(''))
+  for (const button of document.querySelectorAll('button')) {
+    button.onclick = () => {
+      const next = button.id === 'tomorrow'
+      document.querySelector('output').value = next ? '17°' : '12°'
+      document.querySelector('#sky').textContent = next ? 'Sunny and mild' : 'Clear skies'
+      document.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button))
+    }
+  }
+</script>
+</html>

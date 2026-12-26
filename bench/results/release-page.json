@@ -1,0 +1,154 @@
+{
+  "config": {
+    "mode": "page",
+    "budgetSeconds": 10,
+    "rounds": 3,
+    "warmups": 3,
+    "matched": true,
+    "compare": true,
+    "standardPNG": false,
+    "prefetch": "off",
+    "executable": "/workspace/scratch/browsers/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell",
+    "sandbox": true,
+    "node": "v24.22.3",
+    "playwright": "1.62.1",
+    "feather": "0.3.0",
+    "limits": {
+      "membership": "0::/",
+      "cpuMax": "400000 100000",
+      "memoryMax": "17179869184"
+    },
+    "memorySampleMs": 50,
+    "chromium": "151.0.7922.34"
+  },
+  "samples": [
+    {
+      "round": 1,
+      "order": [
+        "playwright",
+        "feather"
+      ],
+      "playwright": {
+        "completed": 159,
+        "jobsPerSecond": 15.9,
+        "secondsIncludingOverrun": 10.057751483999999,
+        "pngBytes": 1815951,
+        "cgroupCpuSeconds": 11.840948,
+        "cgroupSampledPeakMiB": 763.76171875,
+        "memoryEvents": {
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0
+        }
+      },
+      "feather": {
+        "completed": 527,
+        "jobsPerSecond": 52.7,
+        "secondsIncludingOverrun": 10.004683683000001,
+        "pngBytes": 9358832,
+        "cgroupCpuSeconds": 19.308526,
+        "cgroupSampledPeakMiB": 736.25390625,
+        "memoryEvents": {
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0
+        }
+      },
+      "pixelMatches": 159,
+      "byteMatches": 0
+    },
+    {
+      "round": 2,
+      "order": [
+        "feather",
+        "playwright"
+      ],
+      "feather": {
+        "completed": 523,
+        "jobsPerSecond": 52.3,
+        "secondsIncludingOverrun": 10.016312090999996,
+        "pngBytes": 9287239,
+        "cgroupCpuSeconds": 19.596298,
+        "cgroupSampledPeakMiB": 814.078125,
+        "memoryEvents": {
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0
+        }
+      },
+      "playwright": {
+        "completed": 166,
+        "jobsPerSecond": 16.6,
+        "secondsIncludingOverrun": 10.045767229000004,
+        "pngBytes": 1897260,
+        "cgroupCpuSeconds": 11.843046,
+        "cgroupSampledPeakMiB": 859.1171875,
+        "memoryEvents": {
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0
+        }
+      },
+      "pixelMatches": 166,
+      "byteMatches": 0
+    },
+    {
+      "round": 3,
+      "order": [
+        "playwright",
+        "feather"
+      ],
+      "playwright": {
+        "completed": 163,
+        "jobsPerSecond": 16.3,
+        "secondsIncludingOverrun": 10.000907219,
+        "pngBytes": 1862595,
+        "cgroupCpuSeconds": 12.032747,
+        "cgroupSampledPeakMiB": 869.390625,
+        "memoryEvents": {
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0
+        }
+      },
+      "feather": {
+        "completed": 565,
+        "jobsPerSecond": 56.5,
+        "secondsIncludingOverrun": 10.000168541000006,
+        "pngBytes": 10038168,
+        "cgroupCpuSeconds": 18.795441,
+        "cgroupSampledPeakMiB": 825.19140625,
+        "memoryEvents": {
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0
+        }
+      },
+      "pixelMatches": 163,
+      "byteMatches": 0
+    }
+  ],
+  "summary": {
+    "feather": 527,
+    "playwright": 163,
+    "featherVsPlaywright": 3.233128834355828
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "config": {
+    "rounds": 3,
+    "node": "v24.22.3",
+    "playwrightCore": "1.66.1",
+    "chromium": "Google Chrome for Testing 151.0.7922.34",
+    "executable": "/workspace/scratch/browsers/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell",
+    "sizes": [
+      "1440x900",
+      "820x1180"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "dpr": 1,
+    "cpuMax": "400000 100000",
+    "memoryMax": "17179869184",
+    "timing": "CLI launch through exit. Verification is outside that interval.",
+    "feather": {
+      "version": "0.3.0",
+      "mode": "sweep --shell --fast, fresh process, one page per command"
+    },
+    "fastshot": {
+      "version": "0.4.0",
+      "mode": "Default matrix or in-place --do, plus report and sheet in all cases",
+      "warm": "Daemon with browser ready",
+      "cold": "SHOT_DAEMON=off"
+    }
+  },
+  "startup": {
+    "ms": 1309,
+    "loads": 4,
+    "pngBytes": 267130,
+    "differentPixelsVsFastshot": 0
+  },
+  "warmCalls": 6,
+  "medianMs": {
+    "feather": 420,
+    "fastshotWarm": 684,
+    "fastshotWarmInPlace": 1037,
+    "fastshotCold": 1202,
+    "fastshotColdInPlace": 1629
+  },
+  "samples": [
+    {
+      "feather": {
+        "ms": 762,
+        "loads": 1,
+        "pngBytes": 266930,
+        "differentPixelsVsFastshot": 0
+      },
+      "fastshotWarm": {
+        "ms": 1070,
+        "loads": 4,
+        "pngBytes": 267130,
+        "differentPixelsVsFastshot": 0
+      },
+      "fastshotWarmInPlace": {
+        "ms": 1064,
+        "loads": 1,
+        "pngBytes": 267130,
+        "differentPixelsVsFastshot": 0
+      },
+      "fastshotCold": {
+        "ms": 1133,
+        "loads": 4,
+        "pngBytes": 267130,
+        "differentPixelsVsFastshot": 0
+      },
+      "fastshotColdInPlace": {
+        "ms": 1629,
+        "loads": 1,
+        "pngBytes": 267130,
+        "differentPixelsVsFastshot": 0
+      }
+    },
+    {
+      "fastshotWarm": {
+        "ms": 684,
+        "loads": 4,
+        "pngBytes": 267130,
+        "differentPixelsVsFastshot": 0
+      },
+      "fastshotWarmInPlace": {
+        "ms": 1037,
+        "loads": 1,
+        "pngBytes": 267130,
+        "differentPixelsVsFastshot": 0
+      },
+      "fastshotCold": {
+        "ms": 1274,
+        "loads": 4,
+        "pngBytes": 267130,
+        "differentPixelsVsFastshot": 0
+      },
+      "fastshotColdInPlace": {
+        "ms": 1596,
+        "loads": 1,
+        "pngBytes": 267130,
+        "differentPixelsVsFastshot": 0
+      },
+      "feather": {
+        "ms": 420,
+        "loads": 1,
+        "pngBytes": 266930,
+        "differentPixelsVsFastshot": 0
+      }
+    },
+    {
+      "fastshotWarmInPlace": {
+        "ms": 1036,
+        "loads": 1,
+        "pngBytes": 267130,
+        "differentPixelsVsFastshot": 0
+      },
+      "fastshotCold": {
+        "ms": 1202,
+        "loads": 4,
+        "pngBytes": 267130,
+        "differentPixelsVsFastshot": 0
+      },
+      "fastshotColdInPlace": {
+        "ms": 1743,
+        "loads": 1,
+        "pngBytes": 267130,
+        "differentPixelsVsFastshot": 0
+      },
+      "feather": {
+        "ms": 401,
+        "loads": 1,
+        "pngBytes": 266930,
+        "differentPixelsVsFastshot": 0
+      },
+      "fastshotWarm": {
+        "ms": 639,
+        "loads": 4,
+        "pngBytes": 267130,
+        "differentPixelsVsFastshot": 0
+      }
+    }
+  ]
+}
