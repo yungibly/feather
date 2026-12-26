@@ -77,8 +77,11 @@ test('a selector follows a different matching element after font loading', async
 })
 
 test('an indexed locator follows navigation and matches the scrolled crop at both scales', async t => {
-  const server = createServer((req, res) => res.end(`<!doctype html><body style="margin:0;height:940px"><div></div>
-    <div style="position:absolute;left:28.5px;top:455.25px;width:121px;height:24.5px;background:teal"></div>`))
+  const server = createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html')
+    res.end(`<!doctype html><body style="margin:0;height:940px"><div></div>
+      <div style="position:absolute;left:28.5px;top:455.25px;width:121px;height:24.5px;background:teal"></div>`)
+  })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => { server.close(); server.closeAllConnections() })
