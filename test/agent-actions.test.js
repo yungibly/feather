@@ -156,3 +156,17 @@ test('inspect reads several fields without waiting for absent elements', async (
     await assert.rejects(page.inspect([]), /selector/)
   })
 })
+
+test('role state filters distinguish missing state, true and false', async () => {
+  await browser.withPage(async page => {
+    await page.setContent(`<button>Plain</button><button aria-pressed="true">On</button>
+      <button aria-pressed="false">Off</button><button aria-expanded="false">Menu</button>
+      <select><option>Alpha</option><option selected>Bravo</option></select>`)
+    assert.equal(await page.getByRole('button', { pressed: false }).innerText(), 'Off')
+    assert.equal(await page.getByRole('button', { pressed: true }).innerText(), 'On')
+    assert.equal(await page.getByRole('button', { expanded: false }).innerText(), 'Menu')
+    assert.equal(await page.getByRole('option', { selected: true, includeHidden: true }).textContent(), 'Bravo')
+    assert.throws(() => page.getByLabel(undefined), TypeError)
+    assert.throws(() => page.getByRole(''), TypeError)
+  })
+})

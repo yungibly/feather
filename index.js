@@ -130,13 +130,15 @@ export class Browser extends EventEmitter {
     this.#generation++
     const spare = this.#spare
     this.#spare = undefined
-    const release = spare?.then(page => page?.close())
-    if (release) this.#draining.add(release)
-    try {
-      await Promise.all(this.#draining)
-    } finally {
-      this.#draining.delete(release)
+    if (spare) {
+      const release = spare.then(page => page?.close()).finally(() => this.#draining.delete(release))
+      this.#draining.add(release)
     }
+    // A failed disposal leaves a hidden context with no caller to retry it.
+    // Only retry failed releases. A foreground request may be claiming another spare.
+    const pending = [...this.#draining]
+    for (const ctx of this._contexts) if (ctx._retrySpare) pending.push(ctx.close())
+    await Promise.all(pending)
   }
 
   async withPage(fn, options) {
@@ -233,6 +235,7 @@ export class BrowserContext {
       // A failed disposal can leave a live context. Allow another close()
       // to retry unless a disconnect already ended it.
       this.#closing = undefined
+      if (this._reserved) this._retrySpare = true
       throw error
     })
     return this.#closing

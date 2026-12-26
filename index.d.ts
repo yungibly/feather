@@ -40,6 +40,9 @@ export interface Inspection {
   value?: string
   checked?: boolean
   disabled?: boolean
+  selected?: boolean
+  pressed?: boolean
+  expanded?: boolean
 }
 export interface ContextOptions extends TimeoutOptions {
   viewport?: Viewport

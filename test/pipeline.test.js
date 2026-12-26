@@ -1,8 +1,60 @@
 import assert from 'node:assert/strict'
-import { on, once } from 'node:events'
+import { EventEmitter, on, once } from 'node:events'
 import { createServer } from 'node:http'
+import { setImmediate as nextTurn } from 'node:timers/promises'
 import { test } from 'node:test'
-import { chromium } from '../index.js'
+import { Browser, chromium } from '../index.js'
+
+// Fail one CDP call without losing the connection or racing a real renderer.
+function transientFailure(command) {
+  const connection = new EventEmitter(), live = new Set()
+  let attempts = 0, serial = 0
+  connection.cancel = () => {}
+  connection.send = async (method, params) => {
+    if (method === command && ++attempts === 1) throw new Error('Transient failure')
+    if (method === 'Target.createBrowserContext') {
+      const browserContextId = String(++serial)
+      live.add(browserContextId)
+      return { browserContextId }
+    }
+    if (method === 'Target.createTarget') return { targetId: params.browserContextId }
+    if (method === 'Target.attachToTarget') return { sessionId: params.targetId }
+    if (method === 'Target.disposeBrowserContext') live.delete(params.browserContextId)
+    return {}
+  }
+  return { browser: new Browser(connection, 'test', false), live, attempts: () => attempts }
+}
+
+test('an individual page can retry a failed close without disposing its context', async () => {
+  const { browser, attempts } = transientFailure('Target.closeTarget')
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const closing = page.close()
+  assert.equal(page.close(), closing)
+  await assert.rejects(closing, /Transient failure/)
+  assert.deepEqual(context.pages(), [page])
+  assert.equal(page.isClosed(), false)
+  await Promise.all([page.close(), page.close()])
+  assert.equal(attempts(), 2)
+  assert.equal(page.isClosed(), true)
+  assert.deepEqual(context.pages(), [])
+  assert.deepEqual(browser.contexts(), [context])
+  await context.close()
+})
+
+test('a later clear retries a failed spare disposal and leaves the active context alone', async () => {
+  const { browser, attempts, live } = transientFailure('Target.disposeBrowserContext')
+  const page = await browser.newPage({ prefetch: true })
+  await nextTurn() // start the scheduled spare on the mock connection
+  await assert.rejects(browser.clearPrefetch(), /Transient failure/)
+  assert.equal(live.size, 2)
+  assert.deepEqual(browser.contexts(), [page.context()])
+  await Promise.all([browser.clearPrefetch(), browser.clearPrefetch()])
+  assert.equal(attempts(), 2)
+  assert.deepEqual([...live], [page.context().id])
+  await page.close()
+  assert.equal(live.size, 0)
+})
 
 // A fresh context can be prepared using the preceding job's defaults. It
 // must take the new settings before any request can leave the next job.

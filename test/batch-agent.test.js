@@ -45,16 +45,17 @@ test('batch drives controls and reads several DOM values in one inspection', asy
 test('session validates all new actions before any state changes', async () => {
   const bad = [{ inspect: [] }, { inspect: ['h1', 4] }, { type: 'input' }, { type: 'input', value: 't', delay: -1 },
     { selectOption: 'select', value: [{ index: -1 }] }, { getAttribute: 'a' },
+    { hover: '' }, { check: '  ' }, { type: '\t', value: 'x' }, { press: 'input', key: '' },
     { snapshot: { maxChars: 0 } }, { waitFor: 'main', state: 'on' }, { waitForURL: ':5173', waitUntil: 'later' }]
   const [initial, ...rows] = await run([
-    { html: '<h1>initial</h1>', actions: [{ innerText: 'h1' }] },
+    { html: '<h1>initial</h1><input>', actions: [{ innerText: 'h1' }] },
     ...bad.map(step => ({ actions: [{ evaluate: 'document.body.innerHTML = ""' }, step] })),
     { diagnostics: 'yes', actions: [{ evaluate: 'document.body.innerHTML = ""' }] },
-    { actions: [{ innerText: 'h1', timeout: 500 }] },
+    { actions: [{ innerText: 'h1', timeout: 500 }, { press: 'input', key: ' ' }, { inputValue: 'input' }] },
   ], 'session', 1)
   for (const row of rows.slice(0, -2)) assert.match(row.error, /^Action 2:/)
   assert.match(rows.at(-2).error, /boolean diagnostics/)
-  assert.deepEqual(rows.at(-1).results, initial.results)
+  assert.deepEqual(rows.at(-1).results, [...initial.results, null, ' '])
 })
 
 test('diagnostics are bounded and scoped to one command, including failed actions', async t => {
