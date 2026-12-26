@@ -1,4 +1,5 @@
 // node bench/dom.js --previous /path/to/unpacked/0.4.0
+// Add --reads-only --rounds 6 --jobs 240 for the longer read-only repeat.
 // One warm page per driver and round. Time only the named operations, verify
 // every result and rotate the browser launch order. All drivers use defaults
 // for polling, the same Chromium executable and the same compositor flags.
@@ -13,7 +14,7 @@ import { chromium } from '../index.js'
 const require = createRequire(import.meta.url)
 const { values } = parseArgs({ options: {
   rounds: { type: 'string', default: '3' }, jobs: { type: 'string', default: '40' },
-  previous: { type: 'string' }, executable: { type: 'string' },
+  previous: { type: 'string' }, executable: { type: 'string' }, 'reads-only': { type: 'boolean' },
 } })
 const rounds = Number(values.rounds), jobs = Number(values.jobs)
 for (const n of [rounds, jobs]) assert(Number.isSafeInteger(n) && n > 0)
@@ -22,7 +23,7 @@ const config = {
   rounds, jobs, warmups: 3, delayMs: 4, fields: 12, node: process.version, platform: process.platform,
   executable: values.executable ?? chromium.executablePath({ headlessShell: true }),
   playwright: require('playwright/package.json').version, feather: require('../package.json').version,
-  sandbox: true, fast: true,
+  sandbox: true, fast: true, readsOnly: values['reads-only'],
 }
 const read = path => readFileSync(path, 'utf8').trim()
 if (values.previous) {
@@ -74,6 +75,7 @@ async function trial(name) {
     await measure('textContent', i => page.textContent(field(i)), (v, i) => assert.equal(v, field(i)))
     await measure('parallelReads', () => Promise.all(selectors.map(css => page.textContent(css))),
       values => assert.deepEqual(values, selectors))
+    if (config.readsOnly) return means
     await page.focus('input')
     await measure('selectAll', () => page.keyboard.press('ControlOrMeta+a'), async (_, i) => {
       const state = await page.evaluate(() => {
