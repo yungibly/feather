@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { createInterface } from 'node:readline'
+import { checkout } from './checkout.js'
 
-const [driver, executablePath, mode, flags, compression, prefetch, entry = '../index.js'] = process.argv.slice(2)
+const [driver, executablePath, mode, flags, compression, prefetch, scenario, entry = '../index.js'] = process.argv.slice(2)
 const require = createRequire(import.meta.url)
 const { chromium } = driver === 'playwright' ? require('playwright') : await import(entry)
 const launch = { executablePath, headless: true, chromiumSandbox: true }
@@ -25,9 +26,13 @@ try {
       spare = browser.newPage({ viewport })
     if (mode === 'page') shared = page
     await page.setContent(html)
-    await page.fill(fill.fill, fill.value)
-    await page.click(click.click)
-    const value = await page.evaluate(evaluate.evaluate)
+    let value
+    if (scenario === 'checkout') value = await checkout(page, fill.value)
+    else {
+      await page.fill(fill.fill, fill.value)
+      await page.click(click.click)
+      value = await page.evaluate(evaluate.evaluate)
+    }
     if (driver === 'feather' && compression === 'standard') capture.screenshot.optimizeForSpeed = false
     const png = await page.screenshot(capture.screenshot)
     if (id === 0) {

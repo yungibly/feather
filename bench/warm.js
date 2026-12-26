@@ -10,6 +10,7 @@ import { createInterface } from 'node:readline'
 import { parseArgs } from 'node:util'
 import { chromium } from '../index.js'
 import { fixture, check } from './fixture.js'
+import { html as checkoutHTML } from './checkout.js'
 
 const { values } = parseArgs({ options: {
   budget: { type: 'string' }, rounds: { type: 'string' }, mode: { type: 'string' },
@@ -18,6 +19,7 @@ const { values } = parseArgs({ options: {
   deferred: { type: 'boolean' }, baseline: { type: 'string' },
   'standard-png': { type: 'boolean' }, shell: { type: 'boolean' },
   prefetch: { type: 'string', default: 'off' },
+  scenario: { type: 'string', default: 'form' },
 } })
 const rounds = Number(values.rounds ?? 3)
 const budgetSeconds = Number(values.budget ?? 10)
@@ -27,6 +29,8 @@ assert(Number.isFinite(budgetSeconds) && budgetSeconds > 0, 'Provide positive se
 assert(['page', 'isolated'].includes(mode), 'Use --mode page or --mode isolated')
 assert(['off', 'feather', 'both'].includes(values.prefetch), 'Use --prefetch off, feather, or both')
 assert(mode === 'isolated' || values.prefetch === 'off', 'Prefetch only applies to isolated jobs')
+assert(['form', 'checkout'].includes(values.scenario), 'Use --scenario form or --scenario checkout')
+assert(!values.deferred || values.scenario === 'form', '--deferred applies to the form only')
 
 // Both drivers and their Chromium children inherit the same Linux cgroup.
 // All cgroup counters cover the entire group, including other tasks on the host.
@@ -44,7 +48,7 @@ const limits = () => ({
 const require = createRequire(import.meta.url)
 const baseline = values.baseline && resolve(values.baseline)
 const config = {
-  mode, budgetSeconds, rounds, warmups: 3, matched: !!values.matched, compare: !!values.compare,
+  mode, scenario: values.scenario, budgetSeconds, rounds, warmups: 3, matched: !!values.matched, compare: !!values.compare,
   standardPNG: !!values['standard-png'],
   deferred: !!values.deferred,
   prefetch: values.prefetch,
@@ -66,7 +70,7 @@ async function trial(driver) {
     join(import.meta.dirname, 'warm-worker.js'), driver === 'baseline' ? 'feather' : driver, config.executable, mode,
     config.matched ? 'matched' : 'default',
     config.standardPNG ? 'standard' : 'fast',
-    config.prefetch,
+    config.prefetch, config.scenario,
     ...(driver === 'baseline' ? [pathToFileURL(join(baseline, 'index.js')).href] : []),
   ], { stdio: ['pipe', 'pipe', 'inherit'] })
   const closed = once(worker, 'close')
@@ -78,7 +82,9 @@ async function trial(driver) {
   }
   let previous
   const run = async id => {
-    worker.stdin.write(JSON.stringify(fixture(id, output, config.deferred)) + '\n')
+    const job = fixture(id, output, config.deferred)
+    if (config.scenario === 'checkout') job.html = checkoutHTML
+    worker.stdin.write(JSON.stringify(job) + '\n')
     const png = check(await readReply(), id, output)
     if (previous) assert(!png.equals(previous), driver + ' returned an unchanged screenshot for job ' + id)
     previous = png
