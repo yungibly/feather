@@ -8,13 +8,13 @@ These tests compare Feather 0.5.0 with **0.4.0 and Playwright 1.62.1** on Linux 
 | --- | ---: | ---: | ---: | ---: | ---: |
 | [Form submissions in 10 s](results/v0.5-strict.json) | 206 | 213 | 89 | 0.97× | 2.31× |
 | [Checkouts in 10 s](results/v0.5-checkout.json) | 120 | 115 | 46 | 1.04× | 2.61× |
-| [Alternating desktop and mobile jobs per second](prefetch.md) | 11.97 | 9.28 | 7.13 | 1.29× | 1.68× |
+| [Alternating desktop and mobile jobs per second](prefetch.md) | 10.94 | 8.46 | 6.35 | 1.29× | 1.72× |
 
 The [coordinator](warm.js) rotates the driver order over three rounds. The table uses the median of each driver's totals. After three warmups each [worker](warm-worker.js) starts with an empty prefetch slot and processes one request at a time. Every job gets a fresh context. Both drivers can prepare one unused page ahead. A result counts only after the actions, screenshot write, context disposal, reply and file checks finish within the deadline. The coordinator records cgroup limits and rejects OOM kills, unchanged consecutive PNGs and mismatches for any shared job ID.
 
 - The [form](fixture.js) requires trusted input, a click and submission, a verified saved value and an 800 × 450 PNG. Job counts were 213, 204, 206 in 0.5 and 218, 213, 213 in 0.4. Playwright completed 89 in each round. All 623 comparisons to 0.4 and 267 to Playwright were byte-identical. This run measured 3% fewer jobs than 0.4. The fixed-profile workload remains dominated by Chromium renderer startup and capture.
 - The [checkout](checkout.js) changes quantity, checks the total, fills a recipient, selects gift wrap, checks the order and saves a receipt. It uses the same browser settings, isolation, PNG write and deadline checks. All 484 paired receipts were byte-identical.
-- The [device test](prefetch.js) uses a loopback server, alternates settings and captures in memory. Each round times 36 jobs per driver and checks isolation, headers and the rendered result. All 216 paired PNGs matched exactly. Preloading a blank target and applying the requested device profile once saved 24% of the cgroup CPU time per job compared with 0.4.
+- The [device test](prefetch.js) uses a loopback server, alternates settings and captures in memory. Each round times 36 jobs per driver and checks isolation, headers and the rendered result. All 216 paired PNGs matched exactly. Preloading a blank target and applying the requested device profile once saved 21% of the cgroup CPU time per job compared with 0.4.
 
 ## Large captures
 

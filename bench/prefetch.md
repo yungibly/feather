@@ -4,13 +4,13 @@
 
 Feather 0.5 prepares one blank page in a fresh context and applies each job's device settings when that job takes the page. Previous versions discarded the spare when the device profile changed. No two jobs use the same context.
 
-In the [alternating device test](results/v0.5-prefetch.json), Feather 0.5 completed **1.29× as many jobs per second as 0.4** and **1.68× as many as Playwright**. It used 23.8% less CPU time per job than 0.4. All 216 paired PNGs were byte-identical.
+In the [alternating device test](results/v0.5-prefetch.json), Feather 0.5 completed **1.29× as many jobs per second as 0.4** and **1.72× as many as Playwright**. It used 20.6% less CPU time per job than 0.4. All 216 paired PNGs were byte-identical.
 
 | Driver | Jobs/s by round | Median jobs/s | CPU ms/job |
 | --- | --- | ---: | ---: |
-| Feather 0.5.0 | 12.79, 11.97, 11.32 | 11.97 | 196 |
-| Feather 0.4.0 | 7.97, 9.40, 9.28 | 9.28 | 257 |
-| Playwright 1.62.1 | 7.13, 7.20, 7.08 | 7.13 | 264 |
+| Feather 0.5.0 | 11.40, 10.94, 9.94 | 10.94 | 214 |
+| Feather 0.4.0 | 8.56, 7.81, 8.46 | 8.46 | 269 |
+| Playwright 1.62.1 | 6.55, 6.35, 6.31 | 6.35 | 291 |
 
 The [benchmark](prefetch.js) alternates between a touch-enabled phone at 400 × 450 CSS pixels with a device scale of 2 and a desktop at 800 × 450 with a scale of 1. It changes the user agent, language, time zone, color scheme, base URL and extra HTTP header each time. A loopback server checks the request headers. Each job verifies browser settings in the page, submits a [form](fixture.js) using trusted input and captures an 800 × 900 or 800 × 450 PNG in memory. The test also checks the submission result, image dimensions, cookie, empty local storage and unique Chromium context ID.
 

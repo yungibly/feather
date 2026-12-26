@@ -18,7 +18,8 @@ npm install https://github.com/yungibly/feather/releases/download/v0.5.0/feather
 
 ## What changed since 0.4.0
 
-- **Mixed device jobs** can now use one spare across desktop and mobile settings. Chromium still creates a fresh context for every job. Alternating profiles completed 29% more jobs per second and used 24% less CPU time per job in the device test.
+- **Mixed device jobs** can now use one spare across desktop and mobile settings. Chromium still creates a fresh context for every job. Alternating profiles completed 29% more jobs per second and used 21% less CPU time per job in the device test.
+- **Device setup** verifies touch emulation before handing over a page. If Chromium temporarily loses the capture surface, a viewport or fixed-clip screenshot can retry once while the document and viewport stay unchanged.
 - **DOM queries** send smaller scripts. A named button lookup on a 1,500-row page took 7.2 ms, down from 28.3 ms. Default waits check sooner for quick UI updates. Explicit polling intervals still work.
 - **Fast mode** groups native double-clicks and keyboard shortcuts without explicit delays. A verified double-click took 1.5 ms, down from 10.3 ms. Waiting for a flag set by a 4 ms timer took 10.3 ms, down from 42.9 ms.
 - **Large transfers** can use `--binary-pipe` or `chromium.launch({ binaryPipe: true })`. A 1920 × 1080 high-entropy PNG took 311 ms to capture and write, down from 453 ms. JPEG took 84 ms, down from 105 ms. All files matched byte for byte. The default JSON pipe remains preferable for many small commands and older Chromium builds.
