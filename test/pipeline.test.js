@@ -79,8 +79,52 @@ test('one spare can start during a pending handoff and be cleared independently'
   assert.equal(live.size, 0)
 })
 
-// A fresh context can be prepared using the preceding job's defaults. It
-// must take the new settings before any request can leave the next job.
+test('a failed handoff releases only its unclaimed successor', async () => {
+  for (const claimed of [false, true]) {
+    const { browser, connection, live } = mockBrowser()
+    const hold = Promise.withResolvers(), send = connection.send
+    connection.send = (method, params, id) => {
+      if (id === '2' && method === 'Page.enable') return hold.promise
+      if (id === '2' && method === 'Emulation.setTimezoneOverride') return Promise.reject(new Error('Failed setup'))
+      return send(method, params, id)
+    }
+    const options = { prefetch: true, timezoneId: 'Europe/Paris' }
+    const first = await browser.newPage(options)
+    await nextTurn()
+    await first.close()
+    const pending = browser.newPage(options)
+    await nextTurn()
+    assert.deepEqual([...live], ['2', '3'])
+    const other = claimed && await browser.newPage(options)
+    await nextTurn()
+    hold.resolve({})
+    await assert.rejects(pending, /Failed setup/)
+    assert.deepEqual([...live], claimed ? ['3', '4'] : [])
+    await browser.clearPrefetch()
+    if (other) {
+      assert.equal(other.isClosed(), false)
+      await other.close()
+    }
+    assert.equal(live.size, 0)
+  }
+})
+
+test('clear retries a hidden disposal if spare initialization fails while draining', async () => {
+  const { browser, connection, live, attempts } = mockBrowser('Target.disposeBrowserContext')
+  const hold = Promise.withResolvers(), send = connection.send
+  connection.send = (method, params, id) =>
+    method === 'Page.enable' && id === '2' ? hold.promise : send(method, params, id)
+  const first = await browser.newPage({ prefetch: true })
+  await nextTurn()
+  const draining = browser.clearPrefetch()
+  hold.reject(new Error('Failed setup'))
+  await draining
+  assert.equal(attempts(), 2)
+  assert.deepEqual([...live], [first.context().id])
+  await first.close()
+})
+
+// A spare must take the new settings before any request leaves the next job.
 test('prefetch replaces and clears headers, media and relative URL defaults before handoff', async t => {
   const server = createServer((req, res) => {
     res.setHeader('content-type', 'text/html')

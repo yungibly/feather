@@ -96,7 +96,7 @@ export class Browser extends EventEmitter {
     this.#spare = spare
     spare.page = nextTurn().then(async () => {
       // A clear in the same turn can avoid launching a renderer entirely.
-      if (generation !== this.#generation || !this.isConnected()) return
+      if (spare.cancelled || generation !== this.#generation || !this.isConnected()) return
       spare.loading = true
       try {
         return await this.#freshPage(options, true)
@@ -106,6 +106,7 @@ export class Browser extends EventEmitter {
         spare.loading = false
       }
     })
+    return spare
   }
 
   // Keep at most one unused blank page ahead of the consumer. A used context
@@ -120,40 +121,45 @@ export class Browser extends EventEmitter {
     // A short job can finish while the next renderer is still starting.
     // Once this caller owns the pending reservation, start one successor
     // during that wait if the same settings have already worked.
-    if (spare?.loading && isDeepStrictEqual(spare.options, copy)) this.#prepare(copy, generation)
-    let page = spare && await spare.page
-    if (page) {
-      try {
-        if (page.isClosed() || !await page.context()._claim(page, copy)) {
-          await page.close()
-          page = undefined
-        }
-      } catch (error) {
-        await page.close().catch(() => {})
-        throw error
+    let page, successor
+    if (spare?.loading && isDeepStrictEqual(spare.options, copy)) successor = this.#prepare(copy, generation)
+    try {
+      page = spare && await spare.page
+      if (page && (page.isClosed() || !await page.context()._claim(page, copy))) {
+        await page.close()
+        page = undefined
       }
-    }
-    page ??= await this.#freshPage(copy)
-    if (!this.isConnected() || page.isClosed()) {
-      await page.close().catch(() => {})
-      throw new Error('Page closed during creation')
+      page ??= await this.#freshPage(copy)
+      if (!this.isConnected() || page.isClosed()) throw new Error('Page closed during creation')
+    } catch (error) {
+      // A concurrent caller may already own the successor.
+      const cleanup = []
+      if (successor && successor === this.#spare) cleanup.push(this.#releaseSpare())
+      if (page) cleanup.push(page.close())
+      await Promise.allSettled(cleanup)
+      throw error
     }
     if (!this.#spare && generation === this.#generation) this.#prepare(copy, generation)
     return page
   }
 
+  #releaseSpare() {
+    const spare = this.#spare
+    this.#spare = undefined
+    spare.cancelled = true
+    const release = spare.page.then(page => page?.close()).finally(() => this.#draining.delete(release))
+    this.#draining.add(release)
+    return release
+  }
+
   async clearPrefetch() {
     // Outstanding foreground requests can still finish, but cannot refill the slot.
     this.#generation++
-    const spare = this.#spare
-    this.#spare = undefined
-    if (spare) {
-      const release = spare.page.then(page => page?.close()).finally(() => this.#draining.delete(release))
-      this.#draining.add(release)
-    }
-    // A failed disposal leaves a hidden context with no caller to retry it.
-    // Only retry failed releases. A foreground request may be claiming another spare.
-    const pending = [...this.#draining]
+    if (this.#spare) this.#releaseSpare()
+    if (this.#draining.size) await Promise.all(this.#draining)
+    // A spare whose creation failed may also have failed to dispose while
+    // we waited. Retry only those hidden contexts with no caller to do so.
+    const pending = []
     for (const ctx of this._contexts) if (ctx._retrySpare) pending.push(ctx.close())
     await Promise.all(pending)
   }
