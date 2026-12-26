@@ -1,0 +1,47 @@
+name: Matched Chromium throughput
+
+on:
+  push:
+    branches: ['perf/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.ci-cache/browsers
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: 39c54eb07ba9461354f5ff4e5feaa93370a7cf2e # v0.4.0
+          path: .baseline
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install test tools
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.62.1 pngjs@7.0.0
+          npx --no-install playwright install chromium-headless-shell
+      - name: Match browser settings and verify every common PNG
+        run: |
+          sudo systemd-run --quiet --wait --pipe --collect --working-directory="$PWD" \
+            --uid="$(id -u)" --gid="$(id -g)" --property=CPUQuota=400% --property=MemoryMax=16G \
+            --setenv="HOME=$HOME" --setenv="PATH=$PATH" --setenv="PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" \
+            "$(command -v node)" bench/warm.js --shell --mode isolated --prefetch both \
+            --matched --standard-png --compare --baseline .baseline --rounds 3 --budget 10 --json > matched.json
+          cat matched.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: verified-throughput
+          path: matched.json
+          if-no-files-found: error
+          retention-days: 14

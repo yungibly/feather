@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { createInterface } from 'node:readline'
 
-const [driver, executablePath, mode, flags, compression, prefetch] = process.argv.slice(2)
+const [driver, executablePath, mode, flags, compression, prefetch, entry = '../index.js'] = process.argv.slice(2)
 const require = createRequire(import.meta.url)
-const { chromium } = driver === 'playwright' ? require('playwright') : await import('../index.js')
+const { chromium } = driver === 'playwright' ? require('playwright') : await import(entry)
 const launch = { executablePath, headless: true, chromiumSandbox: true }
 if (driver === 'feather') launch.fast = true
 else if (flags === 'matched')

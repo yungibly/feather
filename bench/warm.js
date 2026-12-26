@@ -4,7 +4,8 @@ import { once } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { createInterface } from 'node:readline'
 import { parseArgs } from 'node:util'
 import { chromium } from '../index.js'
@@ -14,7 +15,7 @@ const { values } = parseArgs({ options: {
   budget: { type: 'string' }, rounds: { type: 'string' }, mode: { type: 'string' },
   executable: { type: 'string' }, json: { type: 'boolean' },
   matched: { type: 'boolean' }, compare: { type: 'boolean' },
-  deferred: { type: 'boolean' },
+  deferred: { type: 'boolean' }, baseline: { type: 'string' },
   'standard-png': { type: 'boolean' }, shell: { type: 'boolean' },
   prefetch: { type: 'string', default: 'off' },
 } })
@@ -41,6 +42,7 @@ const limits = () => ({
   membership: membership('self'), cpuMax: counter('cpu.max'), memoryMax: counter('memory.max'),
 })
 const require = createRequire(import.meta.url)
+const baseline = values.baseline && resolve(values.baseline)
 const config = {
   mode, budgetSeconds, rounds, warmups: 3, matched: !!values.matched, compare: !!values.compare,
   standardPNG: !!values['standard-png'],
@@ -49,6 +51,7 @@ const config = {
   executable: values.executable ?? chromium.executablePath({ headlessShell: values.shell }),
   sandbox: true, node: process.version,
   playwright: require('playwright/package.json').version, feather: require('../package.json').version,
+  baseline: baseline ? JSON.parse(read(join(baseline, 'package.json'))).version : undefined,
   limits: limits(), memorySampleMs: 50,
 }
 assert(/^\d+ \d+$/.test(config.limits.cpuMax) && /^\d+$/.test(config.limits.memoryMax),
@@ -60,10 +63,11 @@ const output = join(dir, 'review.png')
 async function trial(driver) {
   assert.deepEqual(limits(), config.limits)
   const worker = spawn(process.execPath, [
-    join(import.meta.dirname, 'warm-worker.js'), driver, config.executable, mode,
+    join(import.meta.dirname, 'warm-worker.js'), driver === 'baseline' ? 'feather' : driver, config.executable, mode,
     config.matched ? 'matched' : 'default',
     config.standardPNG ? 'standard' : 'fast',
     config.prefetch,
+    ...(driver === 'baseline' ? [pathToFileURL(join(baseline, 'index.js')).href] : []),
   ], { stdio: ['pipe', 'pipe', 'inherit'] })
   const closed = once(worker, 'close')
   const lines = createInterface({ input: worker.stdout })[Symbol.asyncIterator]()
@@ -138,8 +142,25 @@ function median(values) {
 }
 
 const samples = []
+function verify(a, b, round) {
+  const pixelMatches = Math.min(a.length, b.length)
+  let byteMatches = 0
+  assert(pixelMatches > 0, 'No common images to compare. Increase --budget')
+  for (let i = 0; i < pixelMatches; i++) {
+    if (a[i].equals(b[i])) {
+      byteMatches++
+      continue
+    }
+    const { PNG } = require('pngjs')
+    assert(!config.standardPNG && PNG.sync.read(a[i]).data.equals(PNG.sync.read(b[i]).data),
+      `PNG mismatch, round ${round} job ${i + 1}`)
+  }
+  return { pixelMatches, byteMatches }
+}
+
 try {
   const order = ['playwright', 'feather']
+  if (baseline) order.push('baseline')
   for (let round = 1; round <= rounds; round++) {
     const sample = { round, order: [...order] }
     const shots = {}
@@ -150,27 +171,17 @@ try {
       console.error(`[${round}/${rounds}] ${driver}: ${stats.completed} verified jobs`)
     }
     if (config.compare) {
-      sample.pixelMatches = Math.min(shots.playwright.length, shots.feather.length)
-      sample.byteMatches = 0
-      assert(sample.pixelMatches > 0, 'No common images to compare. Increase --budget')
-      for (let i = 0; i < sample.pixelMatches; i++) {
-        const a = shots.feather[i], b = shots.playwright[i]
-        if (a.equals(b)) {
-          sample.byteMatches++
-          continue
-        }
-        const { PNG } = require('pngjs')
-        assert(!config.standardPNG && PNG.sync.read(a).data.equals(PNG.sync.read(b).data),
-          `PNG mismatch, round ${round} job ${i + 1}`)
-      }
+      Object.assign(sample, verify(shots.feather, shots.playwright, round))
+      if (baseline) sample.baselineMatches = verify(shots.feather, shots.baseline, round)
     }
     samples.push(sample)
-    order.reverse()
+    order.push(order.shift())
   }
   const summary = {}
   for (const driver of order)
     summary[driver] = median(samples.map(sample => sample[driver].completed))
   summary.featherVsPlaywright = summary.playwright ? summary.feather / summary.playwright : null
+  if (baseline) summary.featherVsBaseline = summary.baseline ? summary.feather / summary.baseline : null
   if (values.json) console.log(JSON.stringify({ config, samples, summary }, null, 2))
   else console.log('Median completed jobs and throughput ratio', summary)
 } finally {
