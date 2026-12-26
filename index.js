@@ -12,8 +12,8 @@ async function open(transport, options) {
   const timeout = duration(options.timeout ?? 10000)
   const connection = await transport()
   try {
-    const { product } = await connection.send('Browser.getVersion', {}, undefined, timeout)
-    return new Browser(connection, product.split('/').pop(), !connection.remote && options.fast === true)
+    const { product, userAgent } = await connection.send('Browser.getVersion', {}, undefined, timeout)
+    return new Browser(connection, product.split('/').pop(), !connection.remote && options.fast === true, userAgent)
   } catch (error) {
     await connection.shutdown()
     throw error
@@ -26,9 +26,10 @@ export const chromium = {
   connectOverCDP: (endpoint, options = {}) => open(() => connect(endpoint, options), options),
 }
 
-// Only options explicitly reapplied in Page._adopt() can differ between
+// Only options explicitly applied in Page._adopt() can differ between
 // preparing an unused about:blank target and handing it to its first job.
-function fixedOptions({ viewport, timeout, baseURL, colorScheme, extraHTTPHeaders, ...fixed }) {
+function fixedOptions({ viewport, timeout, baseURL, colorScheme, extraHTTPHeaders,
+  deviceScaleFactor, isMobile, hasTouch, userAgent, locale, timezoneId, ...fixed }) {
   return fixed
 }
 
@@ -41,9 +42,10 @@ export class Browser extends EventEmitter {
   _contexts = new Set()
   _sessions = new Map()
 
-  constructor(connection, version, fast) {
+  constructor(connection, version, fast, userAgent) {
     super()
     this._fast = fast
+    this._userAgent = userAgent
     this._connection = connection
     this.#version = version
     connection.on('event', (method, params, session) => {
@@ -89,6 +91,24 @@ export class Browser extends EventEmitter {
     }
   }
 
+  #prepare(options, generation) {
+    const spare = { options }
+    this.#spare = spare
+    spare.page = nextTurn().then(async () => {
+      // A clear in the same turn can avoid launching a renderer entirely.
+      if (spare.cancelled || generation !== this.#generation || !this.isConnected()) return
+      spare.loading = true
+      try {
+        return await this.#freshPage(options, true)
+      } catch {
+        return null
+      } finally {
+        spare.loading = false
+      }
+    })
+    return spare
+  }
+
   // Keep at most one unused blank page ahead of the consumer. A used context
   // is always disposed by its owner and never returned to this slot.
   async newPage({ prefetch = false, ...options } = {}) {
@@ -98,45 +118,48 @@ export class Browser extends EventEmitter {
     const generation = this.#generation
     const spare = this.#spare
     this.#spare = undefined
-    let page = spare && await spare
-    if (page) {
-      try {
-        if (page.isClosed() || !await page.context()._claim(page, copy)) {
-          await page.close()
-          page = undefined
-        }
-      } catch (error) {
-        await page.close().catch(() => {})
-        throw error
+    // A short job can finish while the next renderer is still starting.
+    // Once this caller owns the pending reservation, start one successor
+    // during that wait if the same settings have already worked.
+    let page, successor
+    if (spare?.loading && isDeepStrictEqual(spare.options, copy)) successor = this.#prepare(copy, generation)
+    try {
+      page = spare && await spare.page
+      if (page && (page.isClosed() || !await page.context()._claim(page, copy))) {
+        await page.close()
+        page = undefined
       }
+      page ??= await this.#freshPage(copy)
+      if (!this.isConnected() || page.isClosed()) throw new Error('Page closed during creation')
+    } catch (error) {
+      // A concurrent caller may already own the successor.
+      const cleanup = []
+      if (successor && successor === this.#spare) cleanup.push(this.#releaseSpare())
+      if (page) cleanup.push(page.close())
+      await Promise.allSettled(cleanup)
+      throw error
     }
-    page ??= await this.#freshPage(copy)
-    if (!this.isConnected() || page.isClosed()) {
-      await page.close().catch(() => {})
-      throw new Error('Page closed during creation')
-    }
-    if (!this.#spare && generation === this.#generation) {
-      // Dispatch the user's first command before starting speculative work.
-      // A clear during this turn can avoid launching an unused renderer entirely.
-      this.#spare = nextTurn().then(() => {
-        if (generation === this.#generation && this.isConnected()) return this.#freshPage(copy, true)
-      }).catch(() => null)
-    }
+    if (!this.#spare && generation === this.#generation) this.#prepare(copy, generation)
     return page
+  }
+
+  #releaseSpare() {
+    const spare = this.#spare
+    this.#spare = undefined
+    spare.cancelled = true
+    const release = spare.page.then(page => page?.close()).finally(() => this.#draining.delete(release))
+    this.#draining.add(release)
+    return release
   }
 
   async clearPrefetch() {
     // Outstanding foreground requests can still finish, but cannot refill the slot.
     this.#generation++
-    const spare = this.#spare
-    this.#spare = undefined
-    if (spare) {
-      const release = spare.then(page => page?.close()).finally(() => this.#draining.delete(release))
-      this.#draining.add(release)
-    }
-    // A failed disposal leaves a hidden context with no caller to retry it.
-    // Only retry failed releases. A foreground request may be claiming another spare.
-    const pending = [...this.#draining]
+    if (this.#spare) this.#releaseSpare()
+    if (this.#draining.size) await Promise.all(this.#draining)
+    // A spare whose creation failed may also have failed to dispose while
+    // we waited. Retry only those hidden contexts with no caller to do so.
+    const pending = []
     for (const ctx of this._contexts) if (ctx._retrySpare) pending.push(ctx.close())
     await Promise.all(pending)
   }
@@ -191,7 +214,7 @@ export class BrowserContext {
   async _claim(page, options) {
     if (!this._reserved || this.#closed || this.#closing) return false
     if (!isDeepStrictEqual(fixedOptions(this.#options), fixedOptions(options))) return false
-    await page._adopt(options, this.#options)
+    await page._adopt(options)
     this.#options = options
     this._reserved = false
     return true
@@ -214,7 +237,9 @@ export class BrowserContext {
       page = new Page(this, targetId, sessionId, ownsContext)
       this._pages.add(page)
       browser._sessions.set(sessionId, page)
-      await page._initialize(this.#options)
+      // Pre-size a spare, then apply the actual job's emulation exactly once.
+      // Disabling a previous touch override can lose desktop hover in Chromium.
+      await page._initialize(this._reserved ? { viewport: this.#options.viewport } : this.#options)
       if (page.isClosed() || this.#closing) throw new Error('Page closed during creation')
       return page
     } catch (e) {

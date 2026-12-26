@@ -1,0 +1,138 @@
+{
+  "config": {
+    "rounds": 3,
+    "jobs": 40,
+    "warmups": 3,
+    "delayMs": 4,
+    "fields": 12,
+    "node": "v24.22.3",
+    "platform": "linux",
+    "executable": "/workspace/scratch/browsers/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell",
+    "playwright": "1.62.1",
+    "feather": "0.5.0",
+    "sandbox": true,
+    "fast": true,
+    "previous": "0.4.0",
+    "limits": {
+      "cpuMax": "400000 100000",
+      "memoryMax": "17179869184"
+    },
+    "chromium": "151.0.7922.34"
+  },
+  "medianMsPerJob": {
+    "textContent": {
+      "playwright": 1.2975835499999449,
+      "feather": 0.5073161999999684,
+      "previous": 0.6496781750000309
+    },
+    "parallelReads": {
+      "playwright": 6.610990424999909,
+      "feather": 1.9603394750000234,
+      "previous": 1.8470163999999385
+    },
+    "selectAll": {
+      "playwright": 2.850911774999895,
+      "feather": 0.9823695499999985,
+      "previous": 1.9042174499999418
+    },
+    "dblclick": {
+      "playwright": 18.207865174999984,
+      "feather": 1.4975656249999703,
+      "previous": 10.33529719999999
+    },
+    "delayedPredicate": {
+      "playwright": 16.736652025,
+      "feather": 10.29108059999994,
+      "previous": 42.88140227500012
+    }
+  },
+  "samples": [
+    {
+      "round": 1,
+      "order": [
+        "playwright",
+        "feather",
+        "previous"
+      ],
+      "playwright": {
+        "textContent": 1.9118176999999918,
+        "parallelReads": 6.733240525000002,
+        "selectAll": 2.7697626250000043,
+        "dblclick": 18.207865174999984,
+        "delayedPredicate": 16.736652025
+      },
+      "feather": {
+        "textContent": 0.8990650750000668,
+        "parallelReads": 3.4750432999999816,
+        "selectAll": 1.185503374999962,
+        "dblclick": 1.4439183499999786,
+        "delayedPredicate": 10.48226049999995
+      },
+      "previous": {
+        "textContent": 0.6496781750000309,
+        "parallelReads": 1.8470163999999385,
+        "selectAll": 1.9042174499999418,
+        "dblclick": 9.953298650000011,
+        "delayedPredicate": 42.12169474999992
+      }
+    },
+    {
+      "round": 2,
+      "order": [
+        "feather",
+        "previous",
+        "playwright"
+      ],
+      "feather": {
+        "textContent": 0.5073161999999684,
+        "parallelReads": 1.9603394750000234,
+        "selectAll": 0.9823695499999985,
+        "dblclick": 1.6144971500000338,
+        "delayedPredicate": 10.29108059999994
+      },
+      "previous": {
+        "textContent": 0.5737005999999155,
+        "parallelReads": 1.6542389499999899,
+        "selectAll": 2.92160707500002,
+        "dblclick": 10.33529719999999,
+        "delayedPredicate": 49.90008694999997
+      },
+      "playwright": {
+        "textContent": 1.1450610999999753,
+        "parallelReads": 6.205131274999985,
+        "selectAll": 3.2573861249999028,
+        "dblclick": 17.692252474999897,
+        "delayedPredicate": 16.627762850000135
+      }
+    },
+    {
+      "round": 3,
+      "order": [
+        "previous",
+        "playwright",
+        "feather"
+      ],
+      "previous": {
+        "textContent": 0.7547240999998394,
+        "parallelReads": 2.1365776000001917,
+        "selectAll": 1.8133461500000068,
+        "dblclick": 14.302361125000152,
+        "delayedPredicate": 42.88140227500012
+      },
+      "playwright": {
+        "textContent": 1.2975835499999449,
+        "parallelReads": 6.610990424999909,
+        "selectAll": 2.850911774999895,
+        "dblclick": 18.44437134999989,
+        "delayedPredicate": 16.916849249999633
+      },
+      "feather": {
+        "textContent": 0.4925579000000653,
+        "parallelReads": 1.5304614000000583,
+        "selectAll": 0.573536150000109,
+        "dblclick": 1.4975656249999703,
+        "delayedPredicate": 10.277616024999862
+      }
+    }
+  ]
+}

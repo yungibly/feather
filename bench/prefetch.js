@@ -12,9 +12,11 @@ import { fixture } from './fixture.js'
 
 const { values } = parseArgs({ options: {
   baseline: { type: 'string' }, executable: { type: 'string' },
+  devices: { type: 'boolean' },
   jobs: { type: 'string', default: '36' }, rounds: { type: 'string', default: '3' },
 } })
-assert(values.baseline, 'Pass --baseline DIR containing the extracted Feather 0.3.0 package')
+const previous = values.devices ? '0.4.0' : '0.3.0'
+assert(values.baseline, `Pass --baseline DIR containing the extracted Feather ${previous} package`)
 const require = createRequire(import.meta.url)
 const baseline = resolve(values.baseline)
 const drivers = {
@@ -29,15 +31,25 @@ const limits = () => ({ group, cpuMax: counter('cpu.max'), memoryMax: counter('m
 const cpu = () => Number(counter('cpu.stat').match(/^usage_usec (\d+)/m)[1]) / 1e6
 const kills = () => Number(counter('memory.events').match(/^oom_kill (\d+)/m)[1])
 const { html, viewport } = fixture(0)
+const devices = values.devices ? [
+  { viewport, deviceScaleFactor: 1, isMobile: false, hasTouch: false,
+    locale: 'de-DE', timezoneId: 'Europe/Berlin', userAgent: 'Desktop/1' },
+  { viewport: { width: 400, height: 450 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+    locale: 'fr-FR', timezoneId: 'Asia/Tokyo', userAgent: 'Mobile/1' },
+] : undefined
+const documentHTML = devices
+  ? html.replace('<title>', '<meta name="viewport" content="width=device-width,initial-scale=1"><title>')
+  : html
+const device = id => devices?.[Math.abs(id % 2)]
 const config = {
-  rounds: Number(values.rounds), jobs: Number(values.jobs), warmups: 3, viewport,
+  rounds: Number(values.rounds), jobs: Number(values.jobs), warmups: 3, viewport: devices ? undefined : viewport, devices,
   previous: require(join(baseline, 'package.json')).version, current: require('../package.json').version,
   playwright: require('playwright/package.json').version, node: process.version,
   executable: values.executable ?? chromium.executablePath({ headlessShell: true }),
   limits: limits(), sandbox: true, standardPNG: true, prefetch: true,
   flags: ['--disable-frame-rate-limit', '--disable-gpu-vsync', '--disable-gpu-compositing'],
 }
-assert.equal(config.previous, '0.3.0')
+assert.equal(config.previous, previous)
 assert(/^\d+ \d+$/.test(config.limits.cpuMax) && /^\d+$/.test(config.limits.memoryMax), 'Use finite CPU and memory limits')
 for (const n of [config.jobs, config.rounds]) assert(Number.isSafeInteger(n) && n > 0)
 
@@ -46,11 +58,14 @@ const server = createServer((req, res) => {
   const id = Number(req.url.match(/^\/(-?\d+)\/form$/)?.[1])
   if (!Number.isInteger(id)) return res.writeHead(404).end()
   if (req.headers.cookie || req.headers['x-job'] !== header(id)) return res.writeHead(409).end()
+  const profile = device(id)
+  if (profile && (req.headers['user-agent'] !== profile.userAgent ||
+    req.headers['accept-language']?.split(',')[0] !== profile.locale)) return res.writeHead(409).end()
   res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store', 'Set-Cookie': `job=${id}; Path=/` })
-  res.end(html)
+  res.end(documentHTML)
 })
 const options = id => ({
-  viewport, baseURL: `http://127.0.0.1:${server.address().port}/${id}/`,
+  viewport, ...device(id), baseURL: `http://127.0.0.1:${server.address().port}/${id}/`,
   extraHTTPHeaders: header(id) ? { 'x-job': header(id) } : undefined,
   colorScheme: id % 2 ? 'dark' : 'light',
 })
@@ -87,9 +102,18 @@ async function trial(driver) {
             document.querySelector('output').textContent]
         })
         assert.deepEqual(result, [true, 'job=' + id, !!(id % 2), 'Saved Job ' + id])
+        if (devices) {
+          const observed = await page.evaluate(() => [
+            innerWidth, innerHeight, devicePixelRatio, navigator.maxTouchPoints > 0,
+            navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.userAgent,
+          ])
+          assert.deepEqual(observed, [settings.viewport.width, settings.viewport.height, settings.deviceScaleFactor,
+            settings.hasTouch, settings.locale, settings.timezoneId, settings.userAgent])
+        }
         const png = await page.screenshot(pw ? {} : { optimizeForSpeed: false })
-        assert.equal(png.readUInt32BE(16), viewport.width)
-        assert.equal(png.readUInt32BE(20), viewport.height)
+        const dpr = settings.deviceScaleFactor ?? 1
+        assert.equal(png.readUInt32BE(16), settings.viewport.width * dpr)
+        assert.equal(png.readUInt32BE(20), settings.viewport.height * dpr)
         if (id > 0) images.push(png)
       } finally { await page.close() }
     }

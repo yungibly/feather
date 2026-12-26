@@ -159,7 +159,7 @@ jobs:
           brew install yungibly/tap/feather
           test "$(feather --version)" = "feather $VERSION"
           npx --yes playwright@1.62.1 install chromium-headless-shell
-          printf '<h1>Ready</h1>' | feather screenshot --shell --fast --html - --wait-for h1 -o ready.png
+          printf '<h1>Ready</h1>' | feather screenshot --shell --fast --binary-pipe --html - --wait-for h1 -o ready.png
           file ready.png | grep 'PNG image data, 1280 x 720'
           echo '{"html":"<label>Name <input></label>","diagnostics":true,"actions":[{"type":"input","value":"Lisbon"},{"inspect":["input","button"]}]}' |
             feather batch --shell --fast --prefetch > reply.json

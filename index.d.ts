@@ -16,6 +16,8 @@ export interface ConnectionOptions extends TimeoutOptions {
 export interface LaunchOptions extends ConnectionOptions {
   /** Locate a separate Chrome Headless Shell installation. */
   headlessShell?: boolean
+  /** Use Chromium's local binary DevTools pipe for large screenshots and payloads. */
+  binaryPipe?: boolean
   /** Use software compositing, unpaced frames, grouped clicks and fast lossless PNG. */
   fast?: boolean
   executablePath?: string
@@ -195,6 +197,9 @@ export interface RoleOptions extends TextOptions {
   level?: number
   checked?: boolean
   disabled?: boolean
+  selected?: boolean
+  pressed?: boolean
+  expanded?: boolean
 }
 export interface Keyboard {
   down(key: string): Promise<void>

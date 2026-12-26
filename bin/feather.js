@@ -28,6 +28,7 @@ const help = `Feather • headless Chromium for agents
   --transparent       Omit default background
   --fast              Speed up static jobs (changes animation timing and PNG compression)
   --shell             Use an installed Chrome Headless Shell
+  --binary-pipe       Use binary CDP for large captures and script payloads
   --prefetch          Prepare one unused context ahead of the next batch job
   --executable PATH   Chromium binary (or set FEATHER_CHROMIUM)
   --connect URL       Use a dedicated CDP browser (HTTP or WebSocket)
@@ -43,7 +44,7 @@ function argumentsForCLI() {
       html: str, viewport: str, dpr: str, timeout: str, dark: bool, jobs: str, fast: bool,
       'full-page': bool, selector: str, 'wait-for': str, 'wait-until': str,
       'max-chars': str, type: str, quality: str, transparent: bool,
-      executable: str, connect: str, shell: bool, prefetch: bool, 'no-sandbox': bool,
+      executable: str, connect: str, shell: bool, prefetch: bool, 'no-sandbox': bool, 'binary-pipe': bool,
     },
   })
 }
@@ -137,9 +138,11 @@ async function main() {
     throw new Error('Expected URL or --html FILE' + (cmd === 'eval' ? ' and a JS expression' : ''))
   if (args.fast && args.connect) throw new Error('--fast requires a local Chromium launch')
   if (args.shell && args.connect) throw new Error('--shell requires a local Chromium launch')
+  if (args['binary-pipe'] && args.connect) throw new Error('--binary-pipe requires a local Chromium launch')
   if (args.prefetch && cmd !== 'batch') throw new Error('--prefetch is for batch jobs')
   const browser = args.connect ? await chromium.connectOverCDP(args.connect) : await chromium.launch({
     headlessShell: args.shell,
+    binaryPipe: args['binary-pipe'],
     executablePath: args.executable, chromiumSandbox: !args['no-sandbox'], fast: args.fast,
   })
   const stop = async signal => {

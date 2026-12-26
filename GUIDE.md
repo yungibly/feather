@@ -53,6 +53,10 @@ for concurrent batch jobs with distinct paths and IDs, allowing replies out
 of order. Fast mode changes frame timing and PNG compression. Leave it off
 for animations, GPU features or timing tests.
 
+For large image files or script payloads, try `--binary-pipe` with a recent
+local Chromium. This leaves rendering and compression unchanged. Keep the
+default JSON pipe for small jobs and omit the flag with `--connect`.
+
 ## Tests and scripts
 
 Save the following as check.mjs and run feather run check.mjs.

@@ -55,8 +55,8 @@ jobs:
         run: npx --no-install tsc --noEmit --strict --module nodenext --target es2022 test/types.mts
       - name: Desktop Chromium integration tests
         run: npm test
-      - name: Headless Shell isolation tests
-        run: FEATHER_TEST_SHELL=1 node --test --test-timeout=30000 test/prefetch.test.js test/pipeline.test.js
+      - name: Headless Shell isolation and transport tests
+        run: FEATHER_TEST_SHELL=1 node --test --test-timeout=30000 test/prefetch.test.js test/pipeline.test.js test/pipe.test.js
       - name: Install the packed CLI and library offline in a clean directory
         run: |
           package=$(npm pack --silent --ignore-scripts)
@@ -66,7 +66,7 @@ jobs:
           npm install --prefix . --offline --no-audit --no-fund --ignore-scripts ./package.tgz
           ./node_modules/.bin/feather --version
           ./node_modules/.bin/feather guide | grep 'feather batch'
-          ./node_modules/.bin/feather batch --shell --fast --prefetch < node_modules/feather-cdp/examples/jobs.jsonl
+          ./node_modules/.bin/feather batch --shell --fast --prefetch --binary-pipe < node_modules/feather-cdp/examples/jobs.jsonl
           test -s ready.png
           ./node_modules/.bin/feather run node_modules/feather-cdp/examples/forecast.mjs
           ./node_modules/.bin/feather run node_modules/feather-cdp/examples/controls.mjs

@@ -20,6 +20,16 @@ async function scratch(t) {
   return dir
 }
 
+test('binary pipe is local only and returns a PNG directly on stdout', async () => {
+  const invalid = await run(['session', '--binary-pipe', '--connect', 'http://127.0.0.1:9999'])
+  assert.equal(invalid.code, 1)
+  assert.match(invalid.stderr, /--binary-pipe requires a local Chromium launch/)
+  const { code, stdout, stderr } = await run(['screenshot', '--binary-pipe', '--html', '-', '-o', '-'], '<h1>Saved</h1>')
+  assert.equal(code, 0, stderr)
+  assert.equal(stdout.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+  assert.equal(stdout.subarray(-8).toString('hex'), '49454e44ae426082')
+})
+
 test('batch emits a result per line even when a job fails, supports concurrency and saves files', async t => {
   const path = join(await scratch(t), 'item.png')
   const jobs = [

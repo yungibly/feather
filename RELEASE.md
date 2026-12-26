@@ -1,6 +1,6 @@
-Feather 0.4.0 speeds up agent scripts and adds common Playwright-style controls. The Node driver uses your installed Chromium and has no runtime package dependencies. The CLI starts no background service.
+Feather 0.5.0 speeds up common agent operations and adds an optional binary connection to local Chromium for large transfers. The CLI and JavaScript driver still have zero runtime package dependencies.
 
-## Install
+## Install or upgrade
 
 ```sh
 brew install yungibly/tap/feather
@@ -13,21 +13,21 @@ For an existing Homebrew installation run `brew update && brew upgrade feather`.
 For a JavaScript project with Node 22.12 or later, install the attached package.
 
 ```sh
-npm install https://github.com/yungibly/feather/releases/download/v0.4.0/feather-cdp-0.4.0.tgz
+npm install https://github.com/yungibly/feather/releases/download/v0.5.0/feather-cdp-0.5.0.tgz
 ```
 
-## New in this release
+## What changed since 0.4.0
 
-- Read several CSS selectors in one browser call with `page.inspect(['h1', 'button'])` or a JSON `inspect` action.
-- Add `"diagnostics":true` to a batch or session job to receive bounded console output, page errors and failed requests.
-- Find controls by role, label, text, placeholder or test ID. Select options, send keyboard and mouse events, and capture a locator directly.
-- Use `--prefetch` across changes to base URL, headers, color scheme, viewport and timeout. Only an unused page can be handed to a new job.
-- Type with individual trusted key events in small groups in fast mode. In the 128-character test, time per field dropped from 206.5 ms in 0.3.0 to 49.1 ms.
+- **Mixed device jobs** can now use one spare across desktop and mobile settings. Chromium still creates a fresh context for every job. Alternating profiles completed 29% more jobs per second and used 21% less CPU time per job in the device test.
+- **Device setup** verifies touch emulation before handing over a page. If Chromium temporarily loses the capture surface, a viewport or fixed-clip screenshot can retry once while the document and viewport stay unchanged.
+- **DOM queries** send smaller scripts. A named button lookup on a 1,500-row page took 7.2 ms, down from 28.3 ms. Default waits check sooner for quick UI updates. Explicit polling intervals still work.
+- **Fast mode** groups native double-clicks and keyboard shortcuts without explicit delays. A verified double-click took 1.5 ms, down from 10.3 ms. Waiting for a flag set by a 4 ms timer took 10.3 ms, down from 42.9 ms.
+- **Large transfers** can use `--binary-pipe` or `chromium.launch({ binaryPipe: true })`. A 1920 × 1080 high-entropy PNG took 311 ms to capture and write, down from 453 ms. JPEG took 84 ms, down from 105 ms. All files matched byte for byte. The default JSON pipe remains preferable for many small commands and older Chromium builds.
 
-## Performance and compatibility
+## Whole-job performance
 
-With warm Chromium, Feather completed a median 219 isolated form and screenshot jobs in 10 seconds against 60 for stock Playwright (3.65×). Both ran under four CPUs of quota and a 16 GiB memory limit. All 184 paired images matched pixel for pixel. Giving both drivers the same compositor flags, prefetch and standard PNG compression yielded 194 versus 83 jobs (2.34×). Results depend on workload and hardware.
+In three ten-second trials with matched compositor flags, one prefetched blank page and standard PNG compression, Feather completed a median **206 isolated form jobs**, compared with **213 in 0.4.0** and **89 for Playwright**. That's 2.31× Playwright and a 3% drop from 0.4.0 on this run. A multi-step checkout completed **120 jobs** against **115 in 0.4.0** and **46 for Playwright**. All 1,374 paired PNGs across both workloads matched exactly.
 
-Fast mode changes frame pacing, compositing and PNG compression. Leave it off for timing-sensitive pages. Feather implements common Playwright-style operations and provides raw CDP access. Tests that depend on Playwright-specific features such as frame locators, tracing, full accessible-name matching or fixtures need adaptation.
+Tests used the same sandboxed Chrome Headless Shell under a four-CPU quota and 16 GiB memory limit. Fast mode changes frame pacing, compositing and default PNG compression. Leave it off for timing-sensitive pages. Scripts using Playwright-specific fixtures, tracing, frame locators or full accessible-name matching need adaptation.
 
-See the [guide](https://github.com/yungibly/feather/blob/v0.4.0/GUIDE.md), [API](https://github.com/yungibly/feather/blob/v0.4.0/README.md) and [benchmarks with raw results](https://github.com/yungibly/feather/tree/v0.4.0/bench).
+See the [guide](https://github.com/yungibly/feather/blob/v0.5.0/GUIDE.md), [API](https://github.com/yungibly/feather/blob/v0.5.0/README.md) and [benchmarks with raw results](https://github.com/yungibly/feather/tree/v0.5.0/bench).
