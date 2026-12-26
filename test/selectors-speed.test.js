@@ -26,6 +26,22 @@ test('text matching preserves DOM order and only returns the innermost matching 
   })
 })
 
+test('text normalizes before case folding and reads through shadowed DOM properties', async () => {
+  await browser.withPage(async page => {
+    await page.setContent(`<p id="greek">ΟΣ\uFEFFΑ</p>
+      <demo-card id="card">Visible</demo-card>
+      <section id="order">Order <form>Save <input name="firstChild">
+        <input name="parentElement"><input type="submit" value="now"></form></section>
+      <script>customElements.define('demo-card', class extends HTMLElement {
+        get textContent() { return 'unrelated' }
+      })</script>`)
+    assert.deepEqual(await ids(page.getByText('ΟΣ')), ['greek'])
+    assert.deepEqual(await ids(page.getByText('Visible')), ['card'])
+    assert.equal(await page.getByText('unrelated').count(), 0)
+    assert.deepEqual(await ids(page.getByText('Order Save now', { exact: true })), ['order'])
+  })
+})
+
 test('role lookup honors explicit overrides, input types, hidden ancestors and replacement', async () => {
   await browser.withPage(async page => {
     await page.setContent(`<button role="link" id="override">Read</button><a href="/" id="link">More</a>
@@ -60,7 +76,7 @@ test('labels ignore embedded controls and attribute searches treat names as data
     assert.deepEqual(await ids(page.getByLabel('Post', { exact: true })), ['post'])
     assert.deepEqual(await ids(page.getByPlaceholder('REAL name')), ['name'])
     assert.deepEqual(await ids(page.getByTestId("Lee's account")), ['item'])
-    assert.equal(await page.getByTestId('\");throw new Error(1)//').count(), 0)
+    assert.equal(await page.getByTestId('");throw new Error(1)//').count(), 0)
     assert.deepEqual(await ids(page.locator('css=input[placeholder]')), ['name'])
     assert.deepEqual(await ids(page.locator('xpath=//input[@placeholder]')), ['name'])
   })
