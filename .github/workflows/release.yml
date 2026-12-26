@@ -161,3 +161,13 @@ jobs:
           npx --yes playwright@1.62.1 install chromium-headless-shell
           printf '<h1>Ready</h1>' | feather screenshot --shell --fast --html - --wait-for h1 -o ready.png
           file ready.png | grep 'PNG image data, 1280 x 720'
+          echo '{"html":"<label>Name <input></label>","diagnostics":true,"actions":[{"type":"input","value":"Lisbon"},{"inspect":["input","button"]}]}' |
+            feather batch --shell --fast --prefetch > reply.json
+          node -e '
+            const assert = require("node:assert/strict")
+            const { ok, results, diagnostics } = require("./reply.json")
+            assert.equal(ok, true)
+            assert.equal(results[1][0].value, "Lisbon")
+            assert.equal(results[1][1].count, 0)
+            assert.deepEqual(diagnostics.pageErrors, [])
+          '

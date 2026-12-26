@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict'
+import { EventEmitter, on, once } from 'node:events'
+import { createServer } from 'node:http'
+import { setImmediate as nextTurn } from 'node:timers/promises'
+import { test } from 'node:test'
+import { Browser, chromium } from '../index.js'
+
+// Fail one CDP call without losing the connection or racing a real renderer.
+function transientFailure(command) {
+  const connection = new EventEmitter(), live = new Set()
+  let attempts = 0, serial = 0
+  connection.cancel = () => {}
+  connection.send = async (method, params) => {
+    if (method === command && ++attempts === 1) throw new Error('Transient failure')
+    if (method === 'Target.createBrowserContext') {
+      const browserContextId = String(++serial)
+      live.add(browserContextId)
+      return { browserContextId }
+    }
+    if (method === 'Target.createTarget') return { targetId: params.browserContextId }
+    if (method === 'Target.attachToTarget') return { sessionId: params.targetId }
+    if (method === 'Target.disposeBrowserContext') live.delete(params.browserContextId)
+    return {}
+  }
+  return { browser: new Browser(connection, 'test', false), live, attempts: () => attempts }
+}
+
+test('an individual page can retry a failed close without disposing its context', async () => {
+  const { browser, attempts } = transientFailure('Target.closeTarget')
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const closing = page.close()
+  assert.equal(page.close(), closing)
+  await assert.rejects(closing, /Transient failure/)
+  assert.deepEqual(context.pages(), [page])
+  assert.equal(page.isClosed(), false)
+  await Promise.all([page.close(), page.close()])
+  assert.equal(attempts(), 2)
+  assert.equal(page.isClosed(), true)
+  assert.deepEqual(context.pages(), [])
+  assert.deepEqual(browser.contexts(), [context])
+  await context.close()
+})
+
+test('a later clear retries a failed spare disposal and leaves the active context alone', async () => {
+  const { browser, attempts, live } = transientFailure('Target.disposeBrowserContext')
+  const page = await browser.newPage({ prefetch: true })
+  await nextTurn() // start the scheduled spare on the mock connection
+  await assert.rejects(browser.clearPrefetch(), /Transient failure/)
+  assert.equal(live.size, 2)
+  assert.deepEqual(browser.contexts(), [page.context()])
+  await Promise.all([browser.clearPrefetch(), browser.clearPrefetch()])
+  assert.equal(attempts(), 2)
+  assert.deepEqual([...live], [page.context().id])
+  await page.close()
+  assert.equal(live.size, 0)
+})
+
+// A fresh context can be prepared using the preceding job's defaults. It
+// must take the new settings before any request can leave the next job.
+test('prefetch replaces and clears headers, media and relative URL defaults before handoff', async t => {
+  const server = createServer((req, res) => {
+    res.setHeader('content-type', 'text/html')
+    res.end([req.url, req.headers['x-first'] ?? '-', req.headers['x-second'] ?? '-'].join(' '))
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => { server.close(); server.closeAllConnections() })
+  const url = 'http://127.0.0.1:' + server.address().port
+  const browser = await chromium.launch({ headlessShell: process.env.FEATHER_TEST_SHELL === '1' })
+  t.after(() => browser.close())
+  const dark = () => matchMedia('(prefers-color-scheme: dark)').matches
+  const defaultDark = await browser.withPage(page => page.evaluate(dark))
+  const setup = [
+    { baseURL: url + '/a/', colorScheme: 'dark', extraHTTPHeaders: { 'x-first': 'one' } },
+    { baseURL: url + '/b/', colorScheme: 'light', extraHTTPHeaders: { 'x-second': 'two' } },
+    {},
+  ]
+  const expected = ['/a/item one -', '/b/item - two', '/no-base - -']
+  let nextId
+  for (const [i, options] of setup.entries()) {
+    const page = await browser.newPage({ ...options, prefetch: true })
+    if (nextId) assert.equal(page.context().id, nextId)
+    // Observe the next speculative page independently of the current job's pages.
+    for await (const [name, data] of on(browser, 'cdp', { signal: AbortSignal.timeout(5000) })) {
+      if (name !== 'Target.attachedToTarget') continue
+      nextId = data.targetInfo.browserContextId
+      assert.notEqual(page.context().id, nextId)
+      break
+    }
+    const second = await page.context().newPage()
+    await Promise.all([page, second].map(async p => {
+      if (!options.baseURL) await assert.rejects(p.goto('item'), /Invalid URL/)
+      await p.goto(options.baseURL ? 'item' : url + '/no-base')
+      assert.equal(await p.innerText('body'), expected[i])
+      assert.equal(await p.evaluate(dark), [true, false, defaultDark][i])
+    }))
+    await page.close()
+    assert.equal(second.isClosed(), true)
+    assert.deepEqual(browser.contexts(), [])
+  }
+  await browser.clearPrefetch()
+  assert.deepEqual((await browser.send('Target.getBrowserContexts')).browserContextIds, [])
+})

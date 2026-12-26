@@ -26,6 +26,12 @@ export const chromium = {
   connectOverCDP: (endpoint, options = {}) => open(() => connect(endpoint, options), options),
 }
 
+// Only options explicitly reapplied in Page._adopt() can differ between
+// preparing an unused about:blank target and handing it to its first job.
+function fixedOptions({ viewport, timeout, baseURL, colorScheme, extraHTTPHeaders, ...fixed }) {
+  return fixed
+}
+
 export class Browser extends EventEmitter {
   #version
   #closing
@@ -124,13 +130,15 @@ export class Browser extends EventEmitter {
     this.#generation++
     const spare = this.#spare
     this.#spare = undefined
-    const release = spare?.then(page => page?.close())
-    if (release) this.#draining.add(release)
-    try {
-      await Promise.all(this.#draining)
-    } finally {
-      this.#draining.delete(release)
+    if (spare) {
+      const release = spare.then(page => page?.close()).finally(() => this.#draining.delete(release))
+      this.#draining.add(release)
     }
+    // A failed disposal leaves a hidden context with no caller to retry it.
+    // Only retry failed releases. A foreground request may be claiming another spare.
+    const pending = [...this.#draining]
+    for (const ctx of this._contexts) if (ctx._retrySpare) pending.push(ctx.close())
+    await Promise.all(pending)
   }
 
   async withPage(fn, options) {
@@ -179,16 +187,11 @@ export class BrowserContext {
   browser() { return this.#browser }
   pages() { return [...this._pages] }
 
-  // Only an unclaimed blank context may change its defaults. A viewport
-  // sweep can reuse the pending renderer without reusing a single visited page.
+  // A spare can change its defaults before any user content reaches it.
   async _claim(page, options) {
     if (!this._reserved || this.#closed || this.#closing) return false
-    const { viewport: oldSize, timeout: oldTimeout, ...previous } = this.#options
-    const { viewport, timeout, ...next } = options
-    if (!isDeepStrictEqual(previous, next)) return false
-    if (oldTimeout !== timeout) page.setDefaultTimeout(timeout === undefined ? 10000 : timeout)
-    if (!isDeepStrictEqual(oldSize, viewport))
-      await page.setViewportSize(viewport === undefined ? { width: 1280, height: 720 } : viewport)
+    if (!isDeepStrictEqual(fixedOptions(this.#options), fixedOptions(options))) return false
+    await page._adopt(options, this.#options)
     this.#options = options
     this._reserved = false
     return true
@@ -232,6 +235,7 @@ export class BrowserContext {
       // A failed disposal can leave a live context. Allow another close()
       // to retry unless a disconnect already ended it.
       this.#closing = undefined
+      if (this._reserved) this._retrySpare = true
       throw error
     })
     return this.#closing

@@ -4,6 +4,12 @@ Headless Chromium for screenshots, agent scripts and browser tests. Feather uses
 
 Use **batch** for independent tasks, **session** for follow-up actions on one page, or the JavaScript API for control flow and test assertions. Local launches use a private pipe, a temporary profile and Chromium's sandbox by default.
 
+For a quick agent check, send one job to the CLI. This reads three selectors in one browser call and returns any page errors in the same JSON reply.
+
+```sh
+echo '{"url":":5173","diagnostics":true,"actions":[{"waitFor":"main"},{"inspect":["h1","button",".error"]}]}' | feather batch
+```
+
 ## Install
 
 ```sh
@@ -16,15 +22,15 @@ printf '<h1>Ready</h1>' | feather screenshot --html - -o ready.png
 Homebrew installs Node. Use your existing Chrome or Chromium. If you have only the Headless Shell from Fastshot or Playwright, add `--shell` to the screenshot command. For the JavaScript library or a local CLI, use Node 22.12+ and the [release archive](https://github.com/yungibly/feather/releases).
 
 ```sh
-npm install https://github.com/yungibly/feather/releases/download/v0.3.0/feather-cdp-0.3.0.tgz
+npm install https://github.com/yungibly/feather/releases/download/v0.4.0/feather-cdp-0.4.0.tgz
 npx --no-install feather --help
 ```
 
 ## High-throughput jobs
 
-For static screenshots and form tests, try `feather batch --shell --fast --prefetch`. In the [warm-browser benchmark](https://github.com/yungibly/feather/tree/main/bench), Feather completed **216 verified jobs in 10 seconds** versus **66 for stock Playwright** (3.27×). These are medians of three trials. Both reused the same Chrome Headless Shell under four CPUs of quota and a 16 GiB limit. Every job created a fresh context, filled and submitted a form, checked the result and wrote an 800 × 450 PNG. All 196 paired images matched pixel for pixel.
+For static screenshots and form tests, try `feather batch --shell --fast --prefetch`. In the [warm-browser benchmark](https://github.com/yungibly/feather/tree/main/bench), Feather completed **219 verified jobs in 10 seconds** versus **60 for stock Playwright** (3.65×). These are medians of three trials. Both reused the same Chrome Headless Shell under four CPUs of quota and a 16 GiB limit. Every job created a fresh context, filled and submitted a form, checked the result and wrote an 800 × 450 PNG. All 184 paired images matched pixel for pixel.
 
-The benchmark uses the JavaScript APIs. When both drivers prepared a spare context, used matching compositor flags and wrote byte-identical PNGs, Feather completed 205 jobs to Playwright’s 89 (**2.30×**). The separate shared-page test reached **3.23×** with fast compression. Desktop Chromium, remote loads, large images and animation can give different results.
+The benchmark uses the JavaScript APIs. When both drivers prepared a spare context, used matching compositor flags and wrote byte-identical PNGs, Feather completed 194 jobs to Playwright’s 83 (**2.34×**). All 251 paired files matched byte for byte. Desktop Chromium, remote loads, large images and animation can give different results.
 
 ```sh
 # From the source directory, with Chrome Headless Shell installed
@@ -35,8 +41,8 @@ node examples/fast.mjs
 The three switches are independent.
 
 - **`--shell`** selects the separate Chrome Headless Shell browser shipped for Playwright's headless Chromium runs. Feather looks for `FEATHER_CHROMIUM_SHELL`, an executable on PATH, then the Playwright browser cache. If needed, install it once using `npx playwright@1.62.1 install chromium-headless-shell`. A custom cache can be set with `PLAYWRIGHT_BROWSERS_PATH`. Omit this flag for the full desktop browser, including when your test depends on desktop Chrome features.
-- **`--fast`** uses software compositing, unpaced frames, grouped native mouse commands for single clicks and Chromium's faster lossless PNG encoder. PNGs were about 55% larger on this fixture. Use `optimizeForSpeed: false` in screenshot options to request standard compression. Software and GPU rendering can differ, including text antialiasing on macOS. Leave fast mode off for GPU, animation, frame timing or exact visual baselines made in another mode.
-- **`--prefetch`** prepares one unused blank page in a separate context while the current job runs. It never starts the next job's actions early. It increases the amount of live browser state. A spare can adapt to changes in viewport or timeout. Other context changes discard the spare. `browser.contexts()` lists active contexts handed to callers. Use `await browser.clearPrefetch()` between bursts to release the unused context, or close the browser as usual.
+- **`--fast`** uses software compositing, unpaced frames, grouped native input for single clicks and zero-delay typing and Chromium's faster lossless PNG encoder. Fast PNGs can take more space on disk. Use `optimizeForSpeed: false` in screenshot options to request standard compression. Software and GPU rendering can differ, including text antialiasing on macOS. Leave fast mode off for GPU, animation, frame timing or exact visual baselines made in another mode.
+- **`--prefetch`** prepares one unused blank page in a separate context while the current job runs. It never starts the next job's actions early. It increases the amount of live browser state. A spare can adapt to changes in viewport, timeout, color scheme, HTTP headers or base URL. Other context changes discard the spare. `browser.contexts()` lists active contexts handed to callers. Use `await browser.clearPrefetch()` between bursts to release the unused context, or close the browser as usual.
 
 The library equivalents are `chromium.launch({ headlessShell: true, fast: true })` and `browser.newPage({ prefetch: true })` or `browser.withPage(fn, { prefetch: true })`. See [the complete example](examples/fast.mjs).
 
@@ -116,6 +122,14 @@ Each job has an optional `id` (defaults to the nonblank line number), at most on
 | One action | Result |
 | --- | --- |
 | `{"fill":"#name","value":"Sam"}` | `null` |
+| `{"type":"#name","value":" Lee","delay":10}` | `null`, sends individual keys |
+| `{"check":"#news"}`, `{"uncheck":"#news"}`, `{"hover":"a"}` or `{"focus":"input"}` | `null` |
+| `{"selectOption":"select","value":{"label":"Lisbon"}}` | Array of selected values |
+| `{"dblclick":".item"}` | `null` |
+| `{"inspect":["h1","#name",".error"]}` | Ordered CSS results for all three selectors in one browser call |
+| `{"isVisible":"main"}` or `{"isChecked":"#news"}` | Boolean |
+| `{"innerText":"h1"}`, `{"textContent":"p"}` or `{"inputValue":"input"}` | Text |
+| `{"getAttribute":"a","name":"href"}` | Attribute value or `null` |
 | `{"click":"button"}` or `{"press":"input","key":"Enter"}` | `null` |
 | `{"waitFor":"#done","state":"visible","timeout":3000}` | `null` |
 | `{"waitForURL":"http://localhost:3000/done"}` | `null` |
@@ -124,6 +138,10 @@ Each job has an optional `id` (defaults to the nonblank line number), at most on
 | `{"screenshot":{"path":"view.png","fullPage":true}}` | Path and byte count |
 | `{"sweep":{"directory":"views","colorSchemes":["light","dark"]}}` | List of PNG paths, dimensions, themes and sizes |
 | `{"pdf":{"path":"page.pdf","printBackground":true}}` | Path and byte count |
+
+Use `inspect` when several small reads would otherwise take multiple round trips. Each entry has a match count and, if found, the first match’s text, visibility and applicable form fields. Missing matches return `{"count":0}` immediately. Use `waitFor` first if a control is still loading.
+
+Add `"diagnostics":true` to a job to collect the final URL, main response status when available, console messages, page errors and failed requests, including when an action fails. The reply holds up to 20 entries per list and 512 characters per message. `omitted` counts excess entries. An HTTP error or console warning alone does not fail the job. Logs and page values may contain private data.
 
 A failed job returns `{"id":1,"ok":false,"error":"..."}`. Remaining lines still run and the process exits nonzero after EOF. In a session a failed action can leave the form or page partially changed. Use only trusted job input. It can navigate the browser, evaluate page code and write local files.
 
@@ -147,12 +165,25 @@ try {
 }
 ```
 
+Use the [controls example](examples/controls.mjs) to run a complete form test with locators.
+
+```js
+await page.getByLabel('City').fill('Lisbon')
+await page.getByRole('combobox', { name: 'Units' }).selectOption('Celsius')
+await page.getByRole('button', { name: 'Save' }).click()
+const receipt = page.getByText('Lisbon / c', { exact: true })
+await receipt.screenshot({ path: 'receipt.png' })
+const state = await page.inspect(['output', 'select', '.error'])
+```
+
 The [declarations](index.d.ts) list all methods and options. Both ESM imports and `require('feather-cdp')` work on the supported Node versions.
 
 - **Lifetime.** `browser.withPage(fn, options)` closes its isolated page and context even when `fn` throws. `browser.newPage(options)` gives you the same isolation with manual `page.close()`. To share storage between pages, create a context with `browser.newContext(options)`, call `context.newPage()` and finish with `context.close()`. Browser, context and page support async disposal.
 - **Emulation.** Options include `viewport` (default 1280 × 720), `deviceScaleFactor`, `isMobile`, `hasTouch`, `locale`, `timezoneId`, `colorScheme`, `userAgent`, `extraHTTPHeaders` and `baseURL`.
 - **Navigation.** `goto`, `reload`, `setContent` and `waitForURL` accept `waitUntil` values `load` (default), `domcontentloaded`, `networkidle` (Chromium's lifecycle event) and `commit`. Prefer an application-specific selector for readiness. `goto` and `reload` return a small HTTP response summary when available, otherwise `null`. HTTP 404 is a response. Network failures reject.
 - **Interactions.** CSS locators requery the top document and require one match unless you select `.first()`, `.last()` or `.nth(i)`. Page shortcuts use the first match. Actions recheck readiness when the DOM changes and on a timer, then send native Chromium input. For a click that navigates, explicitly await the new URL, for example `await Promise.all([page.waitForURL(/done$/), page.click('a')])`. URL strings match exactly. Use a regular expression or predicate for patterns.
+- **Locators.** Use `getByText`, `getByLabel`, `getByRole`, `getByTestId`, `getByAltText`, `getByPlaceholder` or `getByTitle`. Text can be a regular expression. Strings match a case-insensitive substring unless `exact: true` is set. Test IDs match the complete `data-testid`. The role helper covers common explicit and implicit HTML roles and names. Use `locator.evaluate` for a single element or `locator.evaluateAll` for all matches. Both return values by copy.
+- **Input.** Use `fill` to replace a value, `type` or `pressSequentially` for individual key events and `press` for a shortcut such as `ControlOrMeta+a`. `page.keyboard` and `page.mouse` also support direct input, including held modifiers, dragging and wheel events.
 - **JavaScript.** `evaluate(fn, ...args)` sends the function source and data to the page, awaits promises and returns values by copy. Pass JSON-compatible arguments explicitly. Closures over Node variables and DOM handles do not travel with the function. String expressions execute as supplied. `waitForFunction(fn, arg, { timeout, polling })` returns the first truthy result.
 - **Observability.** Use `page.on('console', msg => console.log(msg.text()))`, `page.on('pageerror', ...)` and `page.on('dialog', ...)`. Unhandled dialogs are dismissed. A registered dialog listener must call `accept()` or `dismiss()`. `snapshot()` formats Chromium's accessibility tree, capped at 4,000 output characters by default.
 - **Timeouts.** Navigation and element waits default to 10,000 ms. Set `timeout` on a context, use `page.setDefaultTimeout(ms)` or override a single wait. A separate `protocolTimeout` on launch defaults to 30,000 ms for CDP calls including evaluation. Zero disables the corresponding timer. A timeout doesn't undo page effects. Close the page to discard work.
@@ -160,7 +191,7 @@ The [declarations](index.d.ts) list all methods and options. Both ESM imports an
 
 ### Chromium compatibility
 
-Feather runs the actual browser. Rendering, JavaScript, fonts, codecs, GPU support, enterprise policies and network access depend on that build and host. The convenience API covers common Playwright-style calls. Playwright Test fixtures, selector engines, frame locators, tracing and other Playwright-specific APIs aren't implemented. Existing scripts using those features need adaptation.
+Feather runs the actual browser. Rendering, JavaScript, fonts, codecs, GPU support, enterprise policies and network access depend on that build and host. The convenience API covers common Playwright-style calls. Locator matching is limited to the top document and common HTML semantics. It does not traverse shadow roots or implement the full accessible-name algorithm. Scripts using Playwright Test fixtures, custom selector engines, frame locators, tracing or existing tabs attached through CDP need adaptation.
 
 Direct CDP access exposes the installed browser's protocol. For example, read layout metrics or observe request failures without a separate client.
 
