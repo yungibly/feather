@@ -25,6 +25,32 @@ function mockBrowser(command) {
   return { browser: new Browser(connection, 'test', false), connection, live, attempts: () => attempts }
 }
 
+test('touch waits for viewport setup and a visible override without granting user activation', async () => {
+  const { browser, connection, live } = mockBrowser()
+  const send = connection.send, metrics = Promise.withResolvers()
+  let attempts = 0, visible = true
+  connection.send = (method, params) => {
+    if (method === 'Emulation.setDeviceMetricsOverride') return metrics.promise
+    if (method === 'Emulation.setTouchEmulationEnabled') attempts++
+    if (method === 'Runtime.evaluate') {
+      assert.equal(params.userGesture, undefined)
+      return { result: { value: visible && attempts > 1 } }
+    }
+    return send(method, params)
+  }
+  const pending = browser.newPage({ isMobile: true })
+  await nextTurn()
+  assert.equal(attempts, 0)
+  metrics.resolve({})
+  const page = await pending
+  assert.equal(attempts, 2)
+  await page.close()
+  visible = false
+  await assert.rejects(browser.newPage({ hasTouch: true }), /touch emulation/)
+  assert.equal(attempts, 5)
+  assert.equal(live.size, 0)
+})
+
 test('an individual page can retry a failed close without disposing its context', async () => {
   const { browser, attempts } = mockBrowser('Target.closeTarget')
   const context = await browser.newContext()
@@ -221,6 +247,9 @@ test('prefetch matches fresh pages through device, touch and locale changes', as
       }
       const actual = await sample(page)
       assert.deepEqual(actual, reference)
+      if (profile.hasTouch ?? profile.isMobile) {
+        for (const state of [actual.blank, actual.first, actual.nav]) assert(state[2] > 0)
+      }
       assert.equal(actual.ua, actual.nav[0])
       assert.equal(actual.nav[3], profile.deviceScaleFactor ?? 1)
       if (profile.locale) assert.equal(actual.nav[1], profile.locale)
