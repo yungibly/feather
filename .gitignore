@@ -9,3 +9,4 @@ node_modules/
 /.ci-cache/
 /dist/
 /screenshots/
+/receipt.png

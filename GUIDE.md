@@ -28,6 +28,16 @@ Use feather session to keep one page across commands instead.
     {"id":1,"html":"<input><button onclick='this.textContent=42'>Go</button>","actions":[{"fill":"input","value":"abc"},{"click":"button"}]}
     {"id":2,"actions":[{"evaluate":"document.querySelector('button').textContent"},{"screenshot":{"path":"done.png"}}]}
 
+Use inspect for several immediate CSS reads in a single browser call. A
+missing selector has count 0. Add diagnostics for the URL, HTTP status,
+console output, page errors and failed requests.
+
+    {"id":3,"diagnostics":true,"actions":[{"inspect":["input","button","output"]}]}
+
+Use type for individual key events. Other available actions include hover,
+focus, dblclick, check, uncheck, selectOption, inputValue, isVisible, isChecked,
+innerText, textContent and getAttribute.
+
 Read ok and results or error. Close stdin to shut down. Only accept trusted
 jobs and scripts. They can write local files and control the browser.
 
@@ -50,7 +60,7 @@ Save the following as check.mjs and run feather run check.mjs.
     import assert from 'node:assert/strict'
     export default async page => {
       await page.setContent('<button onclick="this.textContent=42">Go</button>')
-      await page.click('button')
+      await page.getByRole('button', { name: 'Go' }).click()
       assert.equal(await page.locator('button').innerText(), '42')
       return { passed: true }
     }

@@ -1,0 +1,69 @@
+{
+  "config": {
+    "jobs": 120,
+    "rounds": 5,
+    "warmups": 12,
+    "fields": 12,
+    "feather": "feather 0.4.0",
+    "baseline": "feather 0.3.0",
+    "playwright": "1.62.1",
+    "node": "v24.22.3",
+    "platform": "linux",
+    "executable": "/workspace/scratch/browsers/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell",
+    "sandbox": true,
+    "viewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "limits": {
+      "cpuMax": "400000 100000",
+      "memoryMax": "17179869184"
+    },
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537.36",
+    "chromium": "151.0.7922.34"
+  },
+  "msPerCommand": [
+    {
+      "inspect": 1.1240300583333331,
+      "baselineSeparate": 5.080426958333334,
+      "playwrightSeparate": 11.791122858333335,
+      "baselineGrouped": 0.9701001083333343,
+      "playwrightGrouped": 2.0617510583333343
+    },
+    {
+      "baselineSeparate": 5.940346100000003,
+      "playwrightSeparate": 10.19427155,
+      "baselineGrouped": 1.0616380916666686,
+      "playwrightGrouped": 1.657937350000005,
+      "inspect": 1.0766778916666682
+    },
+    {
+      "playwrightSeparate": 9.830164283333337,
+      "baselineGrouped": 0.6091495333333266,
+      "playwrightGrouped": 1.399868558333325,
+      "inspect": 0.8121291249999861,
+      "baselineSeparate": 5.217073316666665
+    },
+    {
+      "baselineGrouped": 0.857511925000002,
+      "playwrightGrouped": 1.4795571083333319,
+      "inspect": 0.9555836916666673,
+      "baselineSeparate": 4.6208164833333285,
+      "playwrightSeparate": 10.470303941666664
+    },
+    {
+      "playwrightGrouped": 1.2726034166666673,
+      "inspect": 1.0061252833333432,
+      "baselineSeparate": 8.489346441666658,
+      "playwrightSeparate": 11.379133641666673,
+      "baselineGrouped": 0.6994516833333364
+    }
+  ],
+  "medianMsPerCommand": {
+    "inspect": 1.0061252833333432,
+    "baselineSeparate": 5.217073316666665,
+    "playwrightSeparate": 10.470303941666664,
+    "baselineGrouped": 0.857511925000002,
+    "playwrightGrouped": 1.4795571083333319
+  }
+}

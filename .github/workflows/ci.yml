@@ -47,14 +47,16 @@ jobs:
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ env.PLAYWRIGHT_VERSION }}
       - name: Install test-only dependencies and both Chromium builds
         run: |
-          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSION" pngjs@7.0.0
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSION" pngjs@7.0.0 typescript@5.9.3 @types/node@22
           npx --no-install playwright install chromium
           node -p '"FEATHER_CHROMIUM=" + require("playwright").chromium.executablePath()' >> "$GITHUB_ENV"
 
+      - name: Type-check the public API
+        run: npx --no-install tsc --noEmit --strict --module nodenext --target es2022 test/types.mts
       - name: Desktop Chromium integration tests
         run: npm test
       - name: Headless Shell isolation tests
-        run: FEATHER_TEST_SHELL=1 node --test --test-timeout=30000 test/prefetch.test.js
+        run: FEATHER_TEST_SHELL=1 node --test --test-timeout=30000 test/prefetch.test.js test/pipeline.test.js
       - name: Install the packed CLI and library offline in a clean directory
         run: |
           package=$(npm pack --silent --ignore-scripts)
@@ -67,6 +69,8 @@ jobs:
           ./node_modules/.bin/feather batch --shell --fast --prefetch < node_modules/feather-cdp/examples/jobs.jsonl
           test -s ready.png
           ./node_modules/.bin/feather run node_modules/feather-cdp/examples/forecast.mjs
+          ./node_modules/.bin/feather run node_modules/feather-cdp/examples/controls.mjs
+          test -s receipt.png
           node node_modules/feather-cdp/examples/fast.mjs
           test -s forecast.png
           test -s forecast/today.png

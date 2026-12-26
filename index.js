@@ -26,6 +26,12 @@ export const chromium = {
   connectOverCDP: (endpoint, options = {}) => open(() => connect(endpoint, options), options),
 }
 
+// Only options explicitly reapplied in Page._adopt() can differ between
+// preparing an unused about:blank target and handing it to its first job.
+function fixedOptions({ viewport, timeout, baseURL, colorScheme, extraHTTPHeaders, ...fixed }) {
+  return fixed
+}
+
 export class Browser extends EventEmitter {
   #version
   #closing
@@ -179,16 +185,11 @@ export class BrowserContext {
   browser() { return this.#browser }
   pages() { return [...this._pages] }
 
-  // Only an unclaimed blank context may change its defaults. A viewport
-  // sweep can reuse the pending renderer without reusing a single visited page.
+  // A spare can change its defaults before any user content reaches it.
   async _claim(page, options) {
     if (!this._reserved || this.#closed || this.#closing) return false
-    const { viewport: oldSize, timeout: oldTimeout, ...previous } = this.#options
-    const { viewport, timeout, ...next } = options
-    if (!isDeepStrictEqual(previous, next)) return false
-    if (oldTimeout !== timeout) page.setDefaultTimeout(timeout === undefined ? 10000 : timeout)
-    if (!isDeepStrictEqual(oldSize, viewport))
-      await page.setViewportSize(viewport === undefined ? { width: 1280, height: 720 } : viewport)
+    if (!isDeepStrictEqual(fixedOptions(this.#options), fixedOptions(options))) return false
+    await page._adopt(options, this.#options)
     this.#options = options
     this._reserved = false
     return true
