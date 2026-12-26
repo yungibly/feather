@@ -125,3 +125,66 @@ test('prefetch replaces and clears headers, media and relative URL defaults befo
   await browser.clearPrefetch()
   assert.deepEqual((await browser.send('Target.getBrowserContexts')).browserContextIds, [])
 })
+
+test('prefetch matches fresh pages through device, touch and locale changes', async t => {
+  const inspect = () => [
+    navigator.userAgent, navigator.language, navigator.maxTouchPoints, devicePixelRatio,
+    matchMedia('(pointer: fine)').matches, matchMedia('(hover: hover)').matches,
+    Intl.NumberFormat().resolvedOptions().locale, Intl.DateTimeFormat().resolvedOptions().timeZone,
+  ]
+  const html = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>body{background:#367}@media (pointer:coarse){body{background:#ea4}}</style>
+    <script>window.first=(${inspect})()</script>`
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html', 'x-ua': req.headers['user-agent'],
+      'x-language': req.headers['accept-language'] || '' })
+    res.end(html)
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => { server.close(); server.closeAllConnections() })
+  const url = 'http://127.0.0.1:' + server.address().port
+  const browser = await chromium.launch({ headlessShell: process.env.FEATHER_TEST_SHELL === '1' })
+  t.after(() => browser.close())
+  const viewport = { width: 320, height: 240 }
+  const profiles = [
+    { isMobile: true, deviceScaleFactor: 2, userAgent: 'Mobile/1', locale: 'fr-FR', timezoneId: 'Europe/Paris' },
+    {},
+    { hasTouch: true, deviceScaleFactor: 1.5, userAgent: 'Tablet/2' },
+    { isMobile: true, hasTouch: false, locale: 'de-DE', timezoneId: 'Asia/Tokyo' },
+    {},
+  ]
+  async function sample(page) {
+    const blank = await page.evaluate(inspect)
+    await page.setContent(html)
+    const first = await page.evaluate('window.first')
+    const png = await page.screenshot()
+    const response = await page.goto(url)
+    const headers = Object.fromEntries(Object.entries(response.headers()).map(([k, v]) => [k.toLowerCase(), v]))
+    const nav = await page.evaluate('window.first')
+    return { blank, first, png, nav, ua: headers['x-ua'], language: headers['x-language'] }
+  }
+  let nextId
+  for (const profile of profiles) {
+    const options = { viewport, ...profile }
+    const reference = await browser.withPage(sample, options)
+    await browser.withPage(async page => {
+      if (nextId) assert.equal(page.context().id, nextId)
+      for await (const [event, data] of on(browser, 'cdp', { signal: AbortSignal.timeout(5000) })) {
+        if (event !== 'Target.attachedToTarget') continue
+        nextId = data.targetInfo.browserContextId
+        break
+      }
+      const actual = await sample(page)
+      assert.deepEqual(actual, reference)
+      assert.equal(actual.ua, actual.nav[0])
+      assert.equal(actual.nav[3], profile.deviceScaleFactor ?? 1)
+      if (profile.locale) assert.equal(actual.nav[1], profile.locale)
+      if (profile.timezoneId) assert.equal(actual.nav[7], profile.timezoneId)
+      const second = await page.context().newPage()
+      assert.deepEqual(await second.evaluate(inspect), reference.blank)
+    }, { ...options, prefetch: true })
+  }
+  await browser.clearPrefetch()
+  assert.deepEqual((await browser.send('Target.getBrowserContexts')).browserContextIds, [])
+})

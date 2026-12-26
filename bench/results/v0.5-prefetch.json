@@ -1,0 +1,132 @@
+{
+  "config": {
+    "rounds": 3,
+    "jobs": 36,
+    "warmups": 3,
+    "devices": [
+      {
+        "viewport": {
+          "width": 800,
+          "height": 450
+        },
+        "deviceScaleFactor": 1,
+        "isMobile": false,
+        "hasTouch": false,
+        "locale": "de-DE",
+        "timezoneId": "Europe/Berlin",
+        "userAgent": "Desktop/1"
+      },
+      {
+        "viewport": {
+          "width": 400,
+          "height": 450
+        },
+        "deviceScaleFactor": 2,
+        "isMobile": true,
+        "hasTouch": true,
+        "locale": "fr-FR",
+        "timezoneId": "Asia/Tokyo",
+        "userAgent": "Mobile/1"
+      }
+    ],
+    "previous": "0.4.0",
+    "current": "0.5.0",
+    "playwright": "1.62.1",
+    "node": "v24.22.3",
+    "executable": "/workspace/scratch/browsers/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell",
+    "limits": {
+      "group": "/",
+      "cpuMax": "400000 100000",
+      "memoryMax": "17179869184"
+    },
+    "sandbox": true,
+    "standardPNG": true,
+    "prefetch": true,
+    "flags": [
+      "--disable-frame-rate-limit",
+      "--disable-gpu-vsync",
+      "--disable-gpu-compositing"
+    ],
+    "chromium": "151.0.7922.34"
+  },
+  "trials": [
+    {
+      "round": 1,
+      "driver": "previous",
+      "seconds": 4.517708735,
+      "cpuSeconds": 10.214224000000286,
+      "freshContexts": 36,
+      "jobsPerSecond": 7.968641209889774
+    },
+    {
+      "round": 1,
+      "driver": "current",
+      "seconds": 2.813957249,
+      "cpuSeconds": 6.7054189999998925,
+      "freshContexts": 36,
+      "jobsPerSecond": 12.793371332415719
+    },
+    {
+      "round": 1,
+      "driver": "playwright",
+      "seconds": 5.0525710340000005,
+      "cpuSeconds": 9.358785000000353,
+      "freshContexts": 36,
+      "jobsPerSecond": 7.125085378859019
+    },
+    {
+      "round": 2,
+      "driver": "current",
+      "seconds": 3.006563638999998,
+      "cpuSeconds": 7.088017999999465,
+      "freshContexts": 36,
+      "jobsPerSecond": 11.973802760407834
+    },
+    {
+      "round": 2,
+      "driver": "playwright",
+      "seconds": 4.999987690000002,
+      "cpuSeconds": 9.554385000000366,
+      "freshContexts": 36,
+      "jobsPerSecond": 7.200017726443639
+    },
+    {
+      "round": 2,
+      "driver": "previous",
+      "seconds": 3.828569523999999,
+      "cpuSeconds": 8.75039100000049,
+      "freshContexts": 36,
+      "jobsPerSecond": 9.402989752263412
+    },
+    {
+      "round": 3,
+      "driver": "playwright",
+      "seconds": 5.081195205,
+      "cpuSeconds": 9.647860999999466,
+      "freshContexts": 36,
+      "jobsPerSecond": 7.084947251106445
+    },
+    {
+      "round": 3,
+      "driver": "previous",
+      "seconds": 3.8780111160000015,
+      "cpuSeconds": 8.78195599999981,
+      "freshContexts": 36,
+      "jobsPerSecond": 9.283109027581236
+    },
+    {
+      "round": 3,
+      "driver": "current",
+      "seconds": 3.179606320999999,
+      "cpuSeconds": 7.355250999999953,
+      "freshContexts": 36,
+      "jobsPerSecond": 11.322156382139111
+    }
+  ],
+  "identicalPairs": 216,
+  "medianJobsPerSecond": {
+    "previous": 9.283109027581236,
+    "current": 11.973802760407834,
+    "playwright": 7.125085378859019
+  }
+}

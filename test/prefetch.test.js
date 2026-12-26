@@ -41,7 +41,7 @@ test('a speculative page belongs to a fresh context and never recycles storage',
   assert.deepEqual(await contexts(), [])
 })
 
-test('changing options discards the spare and recovering from a failed job is safe', async () => {
+test('changing options after a failed job is safe', async () => {
   await assert.rejects(browser.withPage(() => { throw new Error('test failure') }, options), /test failure/)
   await browser.withPage(async page => {
     assert.equal(await page.evaluate(() => innerWidth), 730)
@@ -80,16 +80,23 @@ test('viewport sweeps can claim a pristine spare and update context defaults', a
   assert.deepEqual(await contexts(), [])
 })
 
-test('different emulation options replace a pending context, and caller mutation cannot change it', async () => {
+test('a pending context changes scale factor and ignores later caller mutation', async () => {
   const spare = await prepareSpare()
   const requested = { ...options, deviceScaleFactor: 2, viewport: { width: 400, height: 320 } }
   const pending = browser.newPage(requested)
   requested.viewport.width = 700
   const page = await pending
-  assert.notEqual(page.context().id, spare)
+  assert.equal(page.context().id, spare)
   assert.equal(await page.evaluate(() => innerWidth), 400)
   assert.equal(page.deviceScaleFactor, 2)
   await page.close()
+  await browser.clearPrefetch()
+  assert.deepEqual(await contexts(), [])
+})
+
+test('unknown context options still discard the pending context', async () => {
+  const spare = await prepareSpare()
+  await browser.withPage(page => assert.notEqual(page.context().id, spare), { ...options, futureSetting: true })
   await browser.clearPrefetch()
   assert.deepEqual(await contexts(), [])
 })
@@ -100,6 +107,12 @@ test('invalid reconfiguration releases the spare and its context', async () => {
   assert.deepEqual(await contexts(), [])
   await prepareSpare()
   await assert.rejects(browser.newPage({ ...options, timeout: -1 }), /timeout/)
+  assert.deepEqual(await contexts(), [])
+  await prepareSpare()
+  await assert.rejects(browser.newPage({ ...options, deviceScaleFactor: 0 }), /deviceScaleFactor/)
+  assert.deepEqual(await contexts(), [])
+  await prepareSpare()
+  await assert.rejects(browser.newPage({ ...options, timezoneId: 'No/SuchZone' }), /timezone/i)
   assert.deepEqual(await contexts(), [])
 })
 

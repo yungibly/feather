@@ -12,8 +12,8 @@ async function open(transport, options) {
   const timeout = duration(options.timeout ?? 10000)
   const connection = await transport()
   try {
-    const { product } = await connection.send('Browser.getVersion', {}, undefined, timeout)
-    return new Browser(connection, product.split('/').pop(), !connection.remote && options.fast === true)
+    const { product, userAgent } = await connection.send('Browser.getVersion', {}, undefined, timeout)
+    return new Browser(connection, product.split('/').pop(), !connection.remote && options.fast === true, userAgent)
   } catch (error) {
     await connection.shutdown()
     throw error
@@ -26,9 +26,10 @@ export const chromium = {
   connectOverCDP: (endpoint, options = {}) => open(() => connect(endpoint, options), options),
 }
 
-// Only options explicitly reapplied in Page._adopt() can differ between
+// Only options explicitly applied in Page._adopt() can differ between
 // preparing an unused about:blank target and handing it to its first job.
-function fixedOptions({ viewport, timeout, baseURL, colorScheme, extraHTTPHeaders, ...fixed }) {
+function fixedOptions({ viewport, timeout, baseURL, colorScheme, extraHTTPHeaders,
+  deviceScaleFactor, isMobile, hasTouch, userAgent, locale, timezoneId, ...fixed }) {
   return fixed
 }
 
@@ -41,9 +42,10 @@ export class Browser extends EventEmitter {
   _contexts = new Set()
   _sessions = new Map()
 
-  constructor(connection, version, fast) {
+  constructor(connection, version, fast, userAgent) {
     super()
     this._fast = fast
+    this._userAgent = userAgent
     this._connection = connection
     this.#version = version
     connection.on('event', (method, params, session) => {
@@ -206,7 +208,7 @@ export class BrowserContext {
   async _claim(page, options) {
     if (!this._reserved || this.#closed || this.#closing) return false
     if (!isDeepStrictEqual(fixedOptions(this.#options), fixedOptions(options))) return false
-    await page._adopt(options, this.#options)
+    await page._adopt(options)
     this.#options = options
     this._reserved = false
     return true
@@ -229,7 +231,9 @@ export class BrowserContext {
       page = new Page(this, targetId, sessionId, ownsContext)
       this._pages.add(page)
       browser._sessions.set(sessionId, page)
-      await page._initialize(this.#options)
+      // Pre-size a spare, then apply the actual job's emulation exactly once.
+      // Disabling a previous touch override can lose desktop hover in Chromium.
+      await page._initialize(this._reserved ? { viewport: this.#options.viewport } : this.#options)
       if (page.isClosed() || this.#closing) throw new Error('Page closed during creation')
       return page
     } catch (e) {
