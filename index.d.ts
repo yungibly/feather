@@ -16,6 +16,8 @@ export interface ConnectionOptions extends TimeoutOptions {
 export interface LaunchOptions extends ConnectionOptions {
   /** Locate a separate Chrome Headless Shell installation. */
   headlessShell?: boolean
+  /** Use Chromium's local binary DevTools pipe for large screenshots and payloads. */
+  binaryPipe?: boolean
   /** Use software compositing, unpaced frames, grouped clicks and fast lossless PNG. */
   fast?: boolean
   executablePath?: string

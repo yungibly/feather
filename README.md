@@ -38,9 +38,10 @@ node bin/feather.js batch --shell --fast --prefetch < examples/jobs.jsonl
 node examples/fast.mjs
 ```
 
-The three switches are independent.
+These switches are independent.
 
 - **`--shell`** selects the separate Chrome Headless Shell browser shipped for Playwright's headless Chromium runs. Feather looks for `FEATHER_CHROMIUM_SHELL`, an executable on PATH, then the Playwright browser cache. If needed, install it once using `npx playwright@1.62.1 install chromium-headless-shell`. A custom cache can be set with `PLAYWRIGHT_BROWSERS_PATH`. Omit this flag for the full desktop browser, including when your test depends on desktop Chrome features.
+- **`--binary-pipe`** or `chromium.launch({ binaryPipe: true })` selects Chromium's local CBOR transport. Try it for multi-megabyte screenshots, PDFs and script payloads. It avoids base64 conversion for captures without changing image encoding. Small commands can be slower. Use the default JSON transport for older Chromium builds and WebSocket connections. Raw `page.send()` calls retain CDP's usual base64 strings.
 - **`--fast`** uses software compositing, unpaced frames, grouped native input for single clicks and zero-delay typing and Chromium's faster lossless PNG encoder. Fast PNGs can take more space on disk. Use `optimizeForSpeed: false` in screenshot options to request standard compression. Software and GPU rendering can differ, including text antialiasing on macOS. Leave fast mode off for GPU, animation, frame timing or exact visual baselines made in another mode.
 - **`--prefetch`** prepares one unused blank page in a separate context while the current job runs. It never starts the next job's actions early. It increases the amount of live browser state. A spare can adapt to changes in viewport, timeout, color scheme, HTTP headers or base URL. Other context changes discard the spare. `browser.contexts()` lists active contexts handed to callers. Use `await browser.clearPrefetch()` between bursts to release the unused context, or close the browser as usual.
 

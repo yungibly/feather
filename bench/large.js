@@ -7,7 +7,8 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { parseArgs, promisify } from 'node:util'
 
 const require = createRequire(import.meta.url)
@@ -26,11 +27,14 @@ function limits() {
   return { membership, cpuMax: counter('cpu.max'), memoryMax: counter('memory.max') }
 }
 
-async function worker(driver, type, dir, { executablePath, rounds, standardPNG, quality }) {
-  const own = driver === 'feather'
-  const { chromium } = own ? await import('../index.js') : require('playwright')
+async function worker(driver, type, dir, { executablePath, rounds, standardPNG, quality, matched, binaryPipe, baseline }) {
+  const own = driver !== 'playwright'
+  const entry = driver === 'baseline' ? pathToFileURL(join(baseline, 'index.js')).href : '../index.js'
+  const { chromium } = own ? await import(entry) : require('playwright')
   const launch = { executablePath, chromiumSandbox: true }
   if (own) launch.fast = true
+  else if (matched) launch.args = ['--disable-frame-rate-limit', '--disable-gpu-vsync', '--disable-gpu-compositing']
+  if (driver === 'feather' && binaryPipe) launch.binaryPipe = true
   const browser = await chromium.launch(launch)
   try {
     const page = await browser.newPage({ viewport, deviceScaleFactor: 1 })
@@ -97,12 +101,16 @@ async function compare() {
   const { values } = parseArgs({ options: {
     executable: { type: 'string' }, shell: { type: 'boolean' },
     rounds: { type: 'string' }, 'standard-png': { type: 'boolean' },
+    matched: { type: 'boolean' }, 'binary-pipe': { type: 'boolean' }, baseline: { type: 'string' },
   } })
   const { chromium } = await import('../index.js')
   const rounds = Number(values.rounds ?? 5)
   assert(Number.isSafeInteger(rounds) && rounds > 0, 'Expected positive --rounds')
   const config = {
     viewport, dpr: 1, quality: 90, warmups: 1, rounds, standardPNG: !!values['standard-png'],
+    matched: !!values.matched, binaryPipe: !!values['binary-pipe'],
+    baseline: values.baseline && resolve(values.baseline),
+    baselineVersion: values.baseline && require(resolve(values.baseline, 'package.json')).version,
     executablePath: values.executable ?? chromium.executablePath({ headlessShell: values.shell }),
     node: process.version, playwright: require('playwright/package.json').version,
     feather: require('../package.json').version, featherFast: true, sandbox: true, limits: limits(),
@@ -111,6 +119,7 @@ async function compare() {
   const results = {}
   try {
     const order = ['playwright', 'feather']
+    if (config.baseline) order.push('baseline')
     for (const type of ['png', 'jpeg']) {
       const row = results[type] = { byteMatches: 0, pixelMatches: 0 }
       for (const driver of order) {
@@ -127,20 +136,21 @@ async function compare() {
       }
       order.reverse()
     }
-    // Verify only after all four workers have exited.
+    // Verify only after all workers have exited.
     for (const [type, row] of Object.entries(results)) {
       for (let i = 0; i < rounds; i++) {
-        const [a, b] = ['playwright', 'feather'].map(driver => {
+        const images = order.map(driver => {
           const { samples } = row[driver]
           const data = readFileSync(shotPath(dir, driver, type, i + 1))
           verify(data, type, samples[i])
           if (i) assert.notEqual(samples[i].digest, samples[i - 1].digest, 'Stale screenshot')
           return data
         })
-        if (a.equals(b)) row.byteMatches++
+        const [a, ...others] = images
+        if (others.every(b => a.equals(b))) row.byteMatches++
         else {
           const { PNG } = require('pngjs')
-          assert(type === 'png' && !config.standardPNG && PNG.sync.read(a).data.equals(PNG.sync.read(b).data),
+          assert(type === 'png' && !config.standardPNG && others.every(b => PNG.sync.read(a).data.equals(PNG.sync.read(b).data)),
             type + ' mismatch on capture ' + (i + 1))
         }
         row.pixelMatches++

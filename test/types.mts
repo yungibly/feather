@@ -15,7 +15,7 @@ async function controls(page: Page) {
   return { result, labels, values }
 }
 
-const browser = await chromium.launch({ fast: true })
+const browser = await chromium.launch({ fast: true, binaryPipe: true })
 try {
   await browser.withPage(controls, { prefetch: true, colorScheme: 'dark' })
 } finally {
